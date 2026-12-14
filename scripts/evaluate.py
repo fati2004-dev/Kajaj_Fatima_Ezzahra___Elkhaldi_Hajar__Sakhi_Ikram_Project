@@ -15,6 +15,8 @@ CRITERES = {"exactitude_categorie": 0.85, "exactitude_action": 0.85}
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     cases = json.loads((ROOT / "data" / "eval_cases.json").read_text(encoding="utf-8"))
     ok_cat = ok_act = 0
     erreurs = []
