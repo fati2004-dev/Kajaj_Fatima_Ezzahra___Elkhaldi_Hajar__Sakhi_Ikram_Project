@@ -52,6 +52,18 @@ Interface React (dans un second terminal) :
 cd frontend && npm install && npm run dev               # http://localhost:5173
 ```
 
+Le proxy Vite envoie `/api/*` vers `http://localhost:8000`. Si l'API tourne sur un autre port
+(port 8000 déjà pris), définir `API_URL` :
+
+```powershell
+$env:API_URL="http://localhost:8001"; npm run dev
+```
+
+L'interface propose : indicateurs clés, sélection d'un run avec aperçu du log, import d'un fichier
+de log (glisser-déposer), liste d'incidents filtrable, panneau de détail (confiance, preuves, trace
+de l'agent, résultat de l'action), confirmation des actions à risque élevé, journal d'audit filtrable,
+thème clair/sombre et actualisation automatique.
+
 ## Exemple d'appel
 
 ```bash
@@ -66,8 +78,9 @@ Réponse (extrait) : `category: missing_dependency`, `proposed_fix: Ajouter ... 
 
 | Route | Rôle |
 | --- | --- |
-| `GET /health` | santé et mode courant |
+| `GET /health` | santé, mode courant et paramètres de la politique |
 | `GET /runs` | runs disponibles (mock) |
+| `GET /runs/{id}/logs?tail=200` | aperçu du log (secrets masqués) |
 | `POST /analyze` | analyser un run (`run_id`) ou un log collé (`log_text`) |
 | `GET /incidents`, `GET /incidents/{id}` | incidents et diagnostics |
 | `POST /incidents/{id}/approve` / `reject` | validation humaine |
