@@ -161,7 +161,7 @@ EF12 & Exposer une API REST documentée (santé, analyse, incidents, approbation
 EF13 & Fournir une interface web : analyser, consulter les incidents, approuver ou rejeter & S & S2 \\
 EF14 & Générer une explication en langage naturel via un LLM (facultatif, mode dégradé sans LLM) & S & S3 \\
 EF15 & Ouvrir réellement une pull request corrective sur GitHub & C & S3 \\
-EF16 & Surveiller les déploiements en continu (interrogation périodique) & C & S3 \\
+EF16 & Surveiller automatiquement les workflows via un webhook GitHub signé (HMAC) & S & S3 \\
 \bottomrule
 \end{longtable}
 
@@ -266,7 +266,7 @@ Analyse des logs & Expressions régulières (règles) & Déterministe, explicabl
 IA générative & API d'un LLM (Claude) via HTTP & Explication et suggestion en langage naturel ; facultatif et remplaçable. \\
 CI/CD & GitHub Actions & Dépôt déjà sur GitHub, API de logs, relance et \emph{workflow\_dispatch} pour le rollback. \\
 Persistance & SQLite (bibliothèque standard) & Aucune installation, suffisant pour le journal d'audit. \\
-Frontend & React + Vite & Démarrage rapide, composants simples, proxy de développement vers l'API. \\
+Frontend & React + Vite + Tailwind CSS & Démarrage rapide, interface moderne (tableau de bord, mode sombre), proxy vers l'API. \\
 Tests et qualité & pytest, Ruff, GitHub Actions & Tests automatiques et contrôle de style à chaque push. \\
 Conteneurs (option) & Docker & Packaging et exécution reproductible si le temps le permet. \\
 \bottomrule
@@ -316,7 +316,9 @@ Statuts d'un incident : \code{resolved\_auto}, \code{awaiting\_approval}, \code{
 \code{GET /health} & État du service et mode courant \\
 \code{GET /runs} & Liste des runs disponibles \\
 \code{POST /analyze} & Analyse d'un run (\code{run\_id}) ou d'un log (\code{log\_text}) \\
-\code{GET /incidents}, \code{GET /incidents/\{id\}} & Consultation des incidents \\
+\code{GET /incidents}, \code{GET /incidents/\{id\}} & Consultation des incidents (persistés) \\
+\code{GET /stats} & Statistiques du tableau de bord \\
+\code{POST /webhook/github} & Réception signée des échecs de workflow \\
 \code{POST /incidents/\{id\}/approve} et \code{/reject} & Validation humaine \\
 \code{GET /audit} & Journal d'audit \\
 \bottomrule

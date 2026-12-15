@@ -20,30 +20,14 @@ peut relancer un job, déclencher un rollback ou ouvrir une PR corrective.
 
 Par défaut `DRY_RUN=true` : aucune action réelle n'est exécutée (simulation).
 
-## Installation
+## Installation (3 commandes)
 
-Prérequis : Python 3.11 à 3.13 et Node 18+ (pour l'interface). Avec Python 3.14, la version épinglée de `pydantic-core` nécessite une compilation native.
-
-**Linux/macOS :**
+Prérequis : Python 3.11+ et Node 18+ (pour l'interface).
 
 ```bash
-python3.13 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn src.main:app --reload
-```
-
-**Windows PowerShell :**
-
-Install Python 3.13 first if `py -3.13` is not available (for example, run `winget install --id Python.Python.3.13 -e`), then open a new PowerShell window.
-
-```powershell
-py -3.13 -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-uvicorn src.main:app --reload
+python -m venv .venv && source .venv/bin/activate      # Windows : .venv\Scripts\activate
+pip install -r requirements.txt && cp .env.example .env # Windows : copy .env.example .env
+uvicorn src.main:app --reload                           # API sur http://localhost:8000/docs
 ```
 
 Interface React (dans un second terminal) :
@@ -51,18 +35,6 @@ Interface React (dans un second terminal) :
 ```bash
 cd frontend && npm install && npm run dev               # http://localhost:5173
 ```
-
-Le proxy Vite envoie `/api/*` vers `http://localhost:8000`. Si l'API tourne sur un autre port
-(port 8000 déjà pris), définir `API_URL` :
-
-```powershell
-$env:API_URL="http://localhost:8001"; npm run dev
-```
-
-L'interface propose : indicateurs clés, sélection d'un run avec aperçu du log, import d'un fichier
-de log (glisser-déposer), liste d'incidents filtrable, panneau de détail (confiance, preuves, trace
-de l'agent, résultat de l'action), confirmation des actions à risque élevé, journal d'audit filtrable,
-thème clair/sombre et actualisation automatique.
 
 ## Exemple d'appel
 
@@ -78,11 +50,12 @@ Réponse (extrait) : `category: missing_dependency`, `proposed_fix: Ajouter ... 
 
 | Route | Rôle |
 | --- | --- |
-| `GET /health` | santé, mode courant et paramètres de la politique |
+| `GET /health` | santé et mode courant |
 | `GET /runs` | runs disponibles (mock) |
-| `GET /runs/{id}/logs?tail=200` | aperçu du log (secrets masqués) |
 | `POST /analyze` | analyser un run (`run_id`) ou un log collé (`log_text`) |
-| `GET /incidents`, `GET /incidents/{id}` | incidents et diagnostics |
+| `GET /incidents`, `GET /incidents/{id}` | incidents et diagnostics (persistés en SQLite) |
+| `GET /stats` | chiffres du tableau de bord |
+| `POST /webhook/github` | reçoit les échecs de workflow GitHub (signature HMAC obligatoire) |
 | `POST /incidents/{id}/approve` / `reject` | validation humaine |
 | `GET /audit` | journal d'audit |
 
@@ -100,13 +73,20 @@ python scripts/evaluate.py --write # mesure sur data/eval_cases.json -> docs/eva
 
 ```
 src/        main.py (API) · agent.py (boucle) · analyzer.py · policy.py · actions.py
-            cicd.py (mock + GitHub) · llm.py (optionnel) · audit.py · schemas.py · config.py
+            cicd.py (mock + GitHub) · llm.py (optionnel) · audit.py · store.py · schemas.py · config.py
 tests/      tests de l'analyseur, de la politique et de l'API
 data/       logs d'exemple et jeu d'évaluation
-docs/       cahier des charges (LaTeX), architecture, évaluation, fiches de suivi
-frontend/   interface React (Vite)
+docs/       cahier des charges (LaTeX), architecture, évaluation, guide-debutant, fiches de suivi
+frontend/   interface React + Tailwind (Vite) : api.js · labels.js · components/
+
 scripts/    evaluate.py
 ```
+
+## Surveillance automatique (webhook GitHub)
+
+Dans le dépôt surveillé : *Settings -> Webhooks -> Add webhook*, URL `https://<votre-url>/webhook/github`,
+type `application/json`, événement **Workflow runs**, et le même secret que `GITHUB_WEBHOOK_SECRET` dans `.env`.
+Chaque workflow en échec crée alors un incident sans clic. En local, exposer l'API avec un tunnel (ngrok, cloudflared).
 
 ## Mode GitHub réel (optionnel)
 

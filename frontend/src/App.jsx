@@ -1,183 +1,141 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { LayoutDashboard, ListChecks, Moon, ScrollText, Sun, TerminalSquare } from "lucide-react";
 import { api } from "./api.js";
-import { Icon } from "./Icons.jsx";
-import { ACTION } from "./labels.js";
+import Badge from "./components/Badge.jsx";
+import { StatCards, CategoryBars } from "./components/StatCards.jsx";
 import AnalyzePanel from "./components/AnalyzePanel.jsx";
-import AuditLog from "./components/AuditLog.jsx";
-import IncidentDrawer from "./components/IncidentDrawer.jsx";
-import IncidentList from "./components/IncidentList.jsx";
-import { CategoryChart, PolicyPanel, Stats } from "./components/Insights.jsx";
-import { ConfirmDialog, Toasts } from "./components/Overlays.jsx";
+import IncidentCard from "./components/IncidentCard.jsx";
+import AuditTable from "./components/AuditTable.jsx";
 
-const POLL_MS = 5000;
+const EMPTY_STATS = { total: 0, by_category: {}, auto_resolved: 0, awaiting_approval: 0, avg_confidence: 0 };
+const TABS = [
+  { id: "overview", label: "Vue d'ensemble", icon: LayoutDashboard },
+  { id: "incidents", label: "Incidents", icon: ListChecks },
+  { id: "audit", label: "Journal d'audit", icon: ScrollText },
+];
 
-const initialTheme = () =>
-  localStorage.getItem("theme") ||
-  (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-
-const ANALYZE_TOAST = {
-  resolved_auto: ["green", "Résolu automatiquement"],
-  awaiting_approval: ["amber", "Validation humaine requise"],
-  no_action: ["slate", "Escaladé, aucune action"],
-  failed: ["red", "L'action automatique a échoué"],
-};
+function useDarkMode() {
+  const [dark, setDark] = useState(() => {
+    try { return localStorage.getItem("theme") === "dark"; } catch { return false; }
+  });
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch { /* ignoré */ }
+  }, [dark]);
+  return [dark, setDark];
+}
 
 export default function App() {
+  const [tab, setTab] = useState("overview");
+  const [dark, setDark] = useDarkMode();
   const [health, setHealth] = useState(null);
-  const [online, setOnline] = useState(true);
   const [runs, setRuns] = useState([]);
+  const [stats, setStats] = useState(EMPTY_STATS);
   const [incidents, setIncidents] = useState([]);
   const [audit, setAudit] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
-  const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [toasts, setToasts] = useState([]);
-  const [lastSync, setLastSync] = useState(null);
-  const [theme, setTheme] = useState(initialTheme);
-  const [autoRefresh, setAutoRefresh] = useState(() => localStorage.getItem("autoRefresh") !== "false");
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem("theme", theme);
-  }, [theme]);
-
-  useEffect(() => localStorage.setItem("autoRefresh", String(autoRefresh)), [autoRefresh]);
-
-  const dismiss = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
-  const toast = useCallback((tone, title, text) => {
-    const id = Math.random().toString(36).slice(2);
-    setToasts((t) => [...t.slice(-3), { id, tone, title, text }]);
-    setTimeout(() => dismiss(id), 4500);
-  }, [dismiss]);
+  const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
     try {
-      const [h, inc, aud] = await Promise.all([api("/health"), api("/incidents"), api("/audit?limit=50")]);
-      setHealth(h);
-      setIncidents(inc);
-      setAudit(aud);
-      setOnline(true);
-      setLastSync(new Date());
+      const [s, i, a] = await Promise.all([api.stats(), api.incidents(), api.audit()]);
+      setStats(s); setIncidents(i); setAudit(a); setError("");
     } catch (e) {
-      setOnline(false);
-      throw e;
+      setError(`Backend injoignable : ${e.message}`);
     }
   }, []);
 
   useEffect(() => {
-    refresh().catch((e) => toast("red", "Backend injoignable", e.message));
-  }, [refresh, toast]);
+    api.health().then(setHealth).catch(() => {});
+    api.runs().then(setRuns).catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 5000); // rafraîchissement automatique
+    return () => clearInterval(timer);
+  }, [refresh]);
 
-  // La liste des runs est chargée dès que l'API répond (et rechargée si elle revient en ligne).
-  useEffect(() => {
-    if (online && runs.length === 0) api("/runs").then(setRuns).catch(() => {});
-  }, [online, runs.length]);
-
-  useEffect(() => {
-    if (!autoRefresh) return undefined;
-    const t = setInterval(() => !document.hidden && refresh().catch(() => {}), POLL_MS);
-    return () => clearInterval(t);
-  }, [autoRefresh, refresh]);
-
-  const analyze = async (payload) => {
+  const act = async (fn) => {
     setBusy(true);
-    try {
-      const inc = await api("/analyze", { method: "POST", body: JSON.stringify(payload) });
-      await refresh();
-      setSelectedId(inc.id);
-      const [tone, title] = ANALYZE_TOAST[inc.status] || ["blue", "Analyse terminée"];
-      toast(tone, title, `#${inc.id} · ${inc.diagnosis.category} · ${Math.round(inc.diagnosis.confidence * 100)} %`);
-    } catch (e) {
-      toast("red", "Analyse impossible", e.message);
-    } finally {
-      setBusy(false);
-    }
+    try { await fn(); setError(""); await refresh(); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(false); }
   };
 
-  const runDecision = async (incident, verb) => {
-    try {
-      const inc = await api(`/incidents/${incident.id}/${verb}`, { method: "POST" });
-      await refresh();
-      const action = ACTION[inc.diagnosis.recommended_action];
-      if (verb === "reject") toast("slate", "Action rejetée", `#${inc.id} clôturé sans action.`);
-      else if (inc.status === "failed") toast("red", "Échec de l'action", inc.action_result?.error || action);
-      else toast("green", "Action exécutée", inc.action_result?.simulated ? `${action} simulé (DRY_RUN).` : `${action} lancé.`);
-    } catch (e) {
-      toast("red", "Décision impossible", e.message);
-    }
-  };
-
-  const decide = (incident, verb) => {
-    if (verb === "approve" && incident.decision.risk === "high") setConfirm(incident);
-    else runDecision(incident, verb);
-  };
-
-  const closeDrawer = useCallback(() => setSelectedId(null), []);
-  const cancelConfirm = useCallback(() => setConfirm(null), []);
-  const selected = incidents.find((i) => i.id === selectedId) || null;
-  const knownIds = useMemo(() => new Set(incidents.map((i) => i.id)), [incidents]);
-  const threshold = health?.confidence_threshold ?? 0.7;
+  const pending = incidents.filter((i) => i.status === "awaiting_approval");
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <div className="logo"><Icon name="bot" size={20} /></div>
-          <div>
-            <h1>Agent DevOps</h1>
-            <p>Surveillance et remédiation CI/CD</p>
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-6 py-3">
+          <TerminalSquare className="text-indigo-500" />
+          <h1 className="text-lg font-semibold tracking-tight">Agent DevOps</h1>
+          <div className="ml-auto flex items-center gap-2">
+            {health && <Badge tone="blue">mode : {health.mode}</Badge>}
+            {health && <Badge tone={health.dry_run ? "amber" : "red"}>{health.dry_run ? "DRY_RUN : simulation" : "ACTIONS RÉELLES"}</Badge>}
+            <button
+              onClick={() => setDark(!dark)}
+              className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+              aria-label="Changer de thème"
+            >
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
           </div>
         </div>
-        <div className="topbar-status">
-          <span className={`pill ${online ? "ok" : "down"}`}><span className="pulse" />{online ? "API en ligne" : "API hors ligne"}</span>
-          {health && <span className="pill">mode {health.mode}</span>}
-          {health && (health.dry_run
-            ? <span className="pill tone-green"><Icon name="shield" size={12} /> DRY_RUN</span>
-            : <span className="pill tone-red"><Icon name="alert" size={12} /> Actions réelles</span>)}
-        </div>
-        <div className="topbar-actions">
-          {lastSync && <span className="muted small hide-sm">Synchro {lastSync.toLocaleTimeString("fr-FR")}</span>}
-          <button className={`icon-btn ${autoRefresh ? "active" : ""}`} onClick={() => setAutoRefresh((a) => !a)}
-            title={autoRefresh ? "Suspendre l'actualisation auto" : "Activer l'actualisation auto (5 s)"}>
-            <Icon name={autoRefresh ? "pause" : "play"} />
-          </button>
-          <button className="icon-btn" title="Rafraîchir"
-            onClick={() => refresh().then(() => toast("blue", "Données à jour")).catch((e) => toast("red", "Rafraîchissement impossible", e.message))}>
-            <Icon name="refresh" />
-          </button>
-          <button className="icon-btn" title="Changer de thème" onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
-            <Icon name={theme === "dark" ? "sun" : "moon"} />
-          </button>
-        </div>
+        <nav className="mx-auto flex max-w-6xl gap-1 px-6">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition ${
+                tab === id
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              <Icon size={16} /> {label}
+              {id === "incidents" && pending.length > 0 && <Badge tone="amber">{pending.length}</Badge>}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      <main className="content">
-        {!online && (
-          <div className="banner tone-red">
-            <Icon name="alert" />
-            <span>Impossible de joindre l'API. Démarrez le backend (<code>uvicorn src.main:app</code>) ou vérifiez <code>API_URL</code> dans la config Vite.</span>
+      <main className="mx-auto max-w-6xl space-y-6 px-6 py-6">
+        {error && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+            {error}
           </div>
         )}
-        <Stats incidents={incidents} />
-        <div className="grid">
-          <div className="col">
-            <AnalyzePanel runs={runs} busy={busy} onAnalyze={analyze} onError={(t, m) => toast("amber", t, m)} />
-            <PolicyPanel health={health} />
-            <CategoryChart incidents={incidents} />
-          </div>
-          <div className="col">
-            <IncidentList incidents={incidents} selectedId={selectedId} threshold={threshold}
-              onSelect={setSelectedId} onDecide={decide} />
-            <AuditLog events={audit} knownIds={knownIds} onOpen={setSelectedId} />
-          </div>
-        </div>
-      </main>
 
-      <IncidentDrawer incident={selected} threshold={threshold} paused={Boolean(confirm)}
-        onClose={closeDrawer} onDecide={decide} />
-      <ConfirmDialog incident={confirm} dryRun={health?.dry_run ?? true} onCancel={cancelConfirm}
-        onConfirm={() => { const inc = confirm; setConfirm(null); runDecision(inc, "approve"); }} />
-      <Toasts toasts={toasts} onDismiss={dismiss} />
+        {tab === "overview" && (
+          <>
+            <StatCards stats={stats} />
+            <div className="grid gap-6 lg:grid-cols-5">
+              <div className="lg:col-span-3">
+                <AnalyzePanel runs={runs} busy={busy} onAnalyze={(p) => act(() => api.analyze(p))} />
+              </div>
+              <div className="lg:col-span-2"><CategoryBars stats={stats} /></div>
+            </div>
+            {pending.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="font-semibold">À valider ({pending.length})</h2>
+                {pending.map((i) => (
+                  <IncidentCard key={i.id} incident={i} busy={busy} onDecide={(id, v) => act(() => api.decide(id, v))} />
+                ))}
+              </section>
+            )}
+          </>
+        )}
+
+        {tab === "incidents" && (
+          <section className="space-y-3">
+            {incidents.length === 0 && <p className="text-slate-500">Aucun incident. Lancez une analyse depuis la vue d'ensemble.</p>}
+            {incidents.map((i) => (
+              <IncidentCard key={i.id} incident={i} busy={busy} onDecide={(id, v) => act(() => api.decide(id, v))} />
+            ))}
+          </section>
+        )}
+
+        {tab === "audit" && <AuditTable events={audit} />}
+      </main>
     </div>
   );
 }

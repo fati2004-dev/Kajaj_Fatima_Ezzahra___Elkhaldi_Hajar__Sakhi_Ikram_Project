@@ -1,18 +1,15 @@
-// Libellés et couleurs partagés par l'interface.
-export const STATUS = {
-  resolved_auto: { label: "Résolu auto", tone: "green" },
-  awaiting_approval: { label: "En attente", tone: "amber" },
-  no_action: { label: "Sans action", tone: "slate" },
-  executed: { label: "Exécuté", tone: "blue" },
-  rejected: { label: "Rejeté", tone: "slate" },
-  failed: { label: "Échec", tone: "red" },
-};
-
-export const RISK = {
-  none: { label: "Aucun", tone: "slate" },
-  low: { label: "Faible", tone: "green" },
-  medium: { label: "Moyen", tone: "amber" },
-  high: { label: "Élevé", tone: "red" },
+// Textes affichés à l'écran : on traduit les codes de l'API en français lisible.
+export const CATEGORY = {
+  missing_dependency: "Dépendance manquante",
+  test_failure: "Test cassé",
+  config_error: "Configuration erronée",
+  auth_error: "Authentification",
+  timeout_network: "Réseau / timeout",
+  lint_error: "Erreur de lint",
+  build_error: "Erreur de build",
+  deploy_failure: "Déploiement échoué",
+  out_of_memory: "Mémoire insuffisante",
+  unknown: "Inconnu (abstention)",
 };
 
 export const ACTION = {
@@ -22,46 +19,25 @@ export const ACTION = {
   rollback: "Rollback",
 };
 
-export const ACTION_ICON = { none: "minus", rerun_job: "refresh", open_pr: "pr", rollback: "undo" };
-
-export const CATEGORY = {
-  auth_error: "Authentification",
-  out_of_memory: "Mémoire (OOM)",
-  deploy_failure: "Déploiement",
-  missing_dependency: "Dépendance manquante",
-  config_error: "Configuration",
-  lint_error: "Lint",
-  timeout_network: "Réseau / timeout",
-  build_error: "Build",
-  test_failure: "Tests",
-  unknown: "Inconnu",
-};
-
-export const EVENT = {
-  diagnosed: { label: "Diagnostic", tone: "blue" },
-  action_auto: { label: "Action auto", tone: "green" },
-  action_failed: { label: "Action échouée", tone: "red" },
-  approval_requested: { label: "Validation demandée", tone: "amber" },
-  approved_and_executed: { label: "Approuvé et exécuté", tone: "green" },
-  approved_but_failed: { label: "Approuvé, échec", tone: "red" },
+export const STATUS = {
+  resolved_auto: { label: "Traité automatiquement", tone: "green" },
+  awaiting_approval: { label: "En attente de validation", tone: "amber" },
+  executed: { label: "Exécuté après validation", tone: "blue" },
   rejected: { label: "Rejeté", tone: "slate" },
+  no_action: { label: "Aucune action", tone: "slate" },
 };
 
-export const TOOL = {
-  fetch_logs: "Récupération des logs",
-  analyze_logs: "Analyse par règles",
-  explain_with_llm: "Explication LLM",
-  policy: "Politique de sécurité",
+export const RISK = {
+  none: { label: "Aucun risque", tone: "slate" },
+  low: { label: "Risque faible", tone: "green" },
+  medium: { label: "Risque moyen", tone: "amber" },
+  high: { label: "Risque élevé", tone: "red" },
 };
 
-export const pct = (x) => (typeof x === "number" ? `${Math.round(x * 100)} %` : "—");
-
-export function timeAgo(iso) {
-  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
-  if (Number.isNaN(s)) return "";
-  if (s < 10) return "à l'instant";
-  if (s < 60) return `il y a ${s} s`;
-  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
-  return new Date(iso).toLocaleDateString("fr-FR");
-}
+export const TONES = {
+  green: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+  amber: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+  red: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
+  blue: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300",
+  slate: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+};

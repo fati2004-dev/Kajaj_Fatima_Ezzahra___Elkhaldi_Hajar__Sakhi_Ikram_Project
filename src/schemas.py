@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 Action = Literal["none", "rerun_job", "open_pr", "rollback"]
-Status = Literal["resolved_auto", "awaiting_approval", "no_action", "executed", "rejected", "failed"]
+Status = Literal["resolved_auto", "awaiting_approval", "no_action", "executed", "rejected"]
 
 
 def now_iso() -> str:

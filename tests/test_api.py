@@ -64,32 +64,56 @@ def test_secret_never_returned_in_evidence(client):
     assert "abcdefghijklmnopqrstuvwxyz123456" not in str(body)
 
 
-def test_auto_rerun_stops_after_max_retries(client):
-    statuses = [client.post("/analyze", json={"run_id": "run-flaky-network"}).json()["status"]
-                for _ in range(3)]
-    assert statuses == ["resolved_auto", "resolved_auto", "awaiting_approval"]  # MAX_RETRIES=2
+def test_incidents_survive_restart(client):
+    inc = client.post("/analyze", json={"run_id": "run-missing-dep"}).json()
+    fresh = TestClient(create_app())  # nouveau serveur, même base
+    assert fresh.get(f"/incidents/{inc['id']}").json()["id"] == inc["id"]
 
 
-def test_failed_action_is_recorded_not_crashing(client, monkeypatch):
-    from src.cicd import CICDError, MockClient
-
-    def boom(*_a, **_k):
-        raise CICDError("not_implemented", "open_pr indisponible", 501)
-
-    monkeypatch.setenv("DRY_RUN", "false")
-    monkeypatch.setattr(MockClient, "open_pr", boom)
-    app_client = TestClient(create_app())
-    r = app_client.post("/analyze", json={"run_id": "run-missing-dep"})
-    assert r.status_code == 200
-    assert r.json()["status"] == "failed" and r.json()["action_result"]["code"] == "not_implemented"
+def test_stats(client):
+    client.post("/analyze", json={"run_id": "run-missing-dep"})
+    client.post("/analyze", json={"run_id": "run-deploy-crash"})
+    stats = client.get("/stats").json()
+    assert stats["total"] == 2 and stats["awaiting_approval"] == 1 and stats["auto_resolved"] == 1
 
 
-def test_run_logs_preview_is_redacted(client):
-    body = client.get("/runs/run-expired-token/logs").json()
-    assert body["lines"] and "abcdefghijklmnopqrstuvwxyz123456" not in str(body)
-    assert client.get("/runs/nope/logs").status_code == 404
+def _signed(body: bytes, secret: str) -> dict:
+    import hashlib
+    import hmac
+
+    sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return {"X-Hub-Signature-256": sig, "X-GitHub-Event": "workflow_run"}
 
 
-def test_health_exposes_policy_settings(client):
-    body = client.get("/health").json()
-    assert {"confidence_threshold", "max_retries", "llm_enabled"} <= body.keys()
+def test_webhook_rejects_bad_signature(monkeypatch):
+    monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "s3cret")
+    c = TestClient(create_app())
+    r = c.post("/webhook/github", content=b"{}", headers={"X-Hub-Signature-256": "sha256=bad"})
+    assert r.status_code == 401 and r.json()["error"]["code"] == "invalid_signature"
+
+
+def test_webhook_disabled_without_secret(client):
+    assert client.post("/webhook/github", content=b"{}").status_code == 503
+
+
+def test_webhook_failed_run_creates_incident(monkeypatch):
+    import json
+
+    monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "s3cret")
+    c = TestClient(create_app())
+    body = json.dumps({"action": "completed",
+                       "workflow_run": {"id": "run-missing-dep", "conclusion": "failure"}}).encode()
+    r = c.post("/webhook/github", content=body, headers=_signed(body, "s3cret"))
+    assert r.status_code == 200 and r.json()["ignored"] is False
+    assert c.get("/stats").json()["total"] == 1
+
+
+def test_webhook_ignores_successful_run(monkeypatch):
+    import json
+
+    monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "s3cret")
+    c = TestClient(create_app())
+    body = json.dumps({"action": "completed",
+                       "workflow_run": {"id": "1", "conclusion": "success"}}).encode()
+    r = c.post("/webhook/github", content=body, headers=_signed(body, "s3cret"))
+    assert r.json()["ignored"] is True
