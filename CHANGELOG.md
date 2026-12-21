@@ -12,3 +12,8 @@
 - Proxy Vite configurable (`API_URL`), origines CORS configurables (`CORS_ORIGINS`)
 - Nouvelle route `GET /runs/{id}/logs`, `/health` expose les paramètres de la politique
 - CI : build du frontend ; `evaluate.py` affiche correctement les accents sous Windows
+- Modèle de classification entraîné sur 671 vrais échecs CI/CD (LogChunks, CI-REPAIR-BENCH) et intégré à l'analyseur
+- Scripts `build_dataset.py` et `train_model.py`, mesures sur des projets jamais vus dans `docs/evaluation.md`
+- Incidents conservés après redémarrage ; routes `/stats`, `/model`, `/runs/details`, `/webhook/github`
+- 7 vrais logs publics ajoutés aux exemples
+- Interface repensée : écrans Analyser, Incidents, Modèle et Journal, textes en langage simple, version mobile

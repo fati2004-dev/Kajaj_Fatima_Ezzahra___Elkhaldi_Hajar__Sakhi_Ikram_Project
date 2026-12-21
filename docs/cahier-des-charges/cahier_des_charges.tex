@@ -18,8 +18,8 @@
 % ---------- À MODIFIER ----------
 \newcommand{\titreprojet}{Agent DevOps}
 \newcommand{\sousTitre}{Surveillance et fiabilisation de la chaîne de livraison logicielle}
-\newcommand{\membres}{Hazeel \\ \textit{[Nom du membre 2]} \\ \textit{[Nom du membre 3]}}
-\newcommand{\encadrant}{\textit{[Nom de l'enseignant]}}
+\newcommand{\membres}{Kajaj Fatima Ezzahra \\ El Khaldi Hajar \\ Sakhi Ikram}
+\newcommand{\encadrant}{Pr. Abderrahim Larhlimi}
 \newcommand{\annee}{2026--2027}
 \newcommand{\version}{1.0}
 \newcommand{\datedoc}{23 novembre 2026}
@@ -161,7 +161,7 @@ EF12 & Exposer une API REST documentée (santé, analyse, incidents, approbation
 EF13 & Fournir une interface web : analyser, consulter les incidents, approuver ou rejeter & S & S2 \\
 EF14 & Générer une explication en langage naturel via un LLM (facultatif, mode dégradé sans LLM) & S & S3 \\
 EF15 & Ouvrir réellement une pull request corrective sur GitHub & C & S3 \\
-EF16 & Surveiller les déploiements en continu (interrogation périodique) & C & S3 \\
+EF16 & Surveiller automatiquement les workflows via un webhook GitHub signé (HMAC) & S & S3 \\
 \bottomrule
 \end{longtable}
 
@@ -316,7 +316,9 @@ Statuts d'un incident : \code{resolved\_auto}, \code{awaiting\_approval}, \code{
 \code{GET /health} & État du service et mode courant \\
 \code{GET /runs} & Liste des runs disponibles \\
 \code{POST /analyze} & Analyse d'un run (\code{run\_id}) ou d'un log (\code{log\_text}) \\
-\code{GET /incidents}, \code{GET /incidents/\{id\}} & Consultation des incidents \\
+\code{GET /incidents}, \code{GET /incidents/\{id\}} & Consultation des incidents (persistés) \\
+\code{GET /stats} & Statistiques du tableau de bord \\
+\code{POST /webhook/github} & Réception signée des échecs de workflow \\
 \code{POST /incidents/\{id\}/approve} et \code{/reject} & Validation humaine \\
 \code{GET /audit} & Journal d'audit \\
 \bottomrule

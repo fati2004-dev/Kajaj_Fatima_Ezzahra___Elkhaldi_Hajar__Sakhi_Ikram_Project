@@ -1,0 +1,11 @@
+\documentclass[border=6pt]{standalone}\input{common}
+\begin{document}\begin{tikzpicture}[node distance=0.55cm]
+\node[box=teal,minimum width=2.4cm] (a) {Dépendances};
+\node[box=teal,minimum width=2.4cm,right=of a] (b) {Tests};
+\node[box=teal,minimum width=2.4cm,right=of b] (c) {Qualité (lint)};
+\node[box=teal,minimum width=2.4cm,right=of c] (d) {Build};
+\node[box=orange,minimum width=2.4cm,right=of d] (e) {Déploiement};
+\foreach \x/\y in {a/b,b/c,c/d,d/e}\draw[arr] (\x)--(\y);
+\node[font=\sffamily\scriptsize,text=red2,below=0.25cm of c,align=center] (f) {échec à une étape $\Rightarrow$ log de plusieurs milliers de lignes à lire};
+\draw[-{Stealth},red2,thick,dashed] (c.south) -- (f.north);
+\end{tikzpicture}\end{document}

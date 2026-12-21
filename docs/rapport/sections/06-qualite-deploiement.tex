@@ -1,0 +1,52 @@
+\section{Qualité logicielle et déploiement}\label{sec:qualite}
+\redacteur{El Khaldi Hajar}
+
+\consigne{Correspond aux critères P4 et P5 de la grille. Donnez des faits vérifiables : nombre de tests, couverture mesurée, lien vers la dernière exécution de la CI, commande de lancement.}
+
+\subsection{Tests}
+Le dépôt contient \textbf{50 tests} pytest \citep{pytest}, répartis en cinq fichiers. Tous passent (exécution du 21/12/2026 sous Python 3.13, en 14~s, chargement du modèle compris).
+
+\begin{table}[H]\centering
+\caption{Tests automatisés}\label{tab:tests}
+\begin{tabularx}{\linewidth}{lcX}
+\toprule
+\textbf{Fichier} & \textbf{Tests} & \textbf{Ce qui est vérifié} \\
+\midrule
+\texttt{test\_analyzer.py} & 6 & Dépendance absente, relance réseau, abstention, log vide refusé, log très long (fin conservée), masquage d'un jeton \\
+\texttt{test\_model.py} & 13 & Extraction de l'étape en échec, diagnostic de vrais logs absents de l'entraînement, modèle incapable de contredire une règle sensible, abstention si hésitation, fonctionnement sans modèle \\
+\texttt{test\_policy.py} & 4 & Rollback toujours soumis à validation, confiance faible, relance automatique, plafond de relances \\
+\texttt{test\_api.py} & 20 & Santé, PR automatique, rollback approuvé puis 409 au second essai, rejet, format des erreurs 422, run inconnu 404, \emph{path traversal} bloqué, incident inconnu, audit écrit, secret absent de la réponse, relances plafonnées, action en échec, persistance, statistiques, signature du webhook \\
+\texttt{test\_store.py} & 7 & Lecture, écriture, mise à jour sans doublon, ordre d'arrivée, persistance après reconnexion \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Une fixture commune (\texttt{conftest.py}) isole chaque test : base SQLite temporaire, mode \texttt{mock}, \texttt{DRY\_RUN=true} et aucune clé LLM, si bien que les tests ne font jamais d'appel réseau.
+
+La couverture, mesurée avec \texttt{pytest-cov} lors de la rédaction, atteint \textbf{90\,\%} des instructions de \texttt{src/} (57 non couvertes sur 589). Les modules de décision (analyseur, politique, agent, API) sont couverts à plus de 90\,\%, le modèle à 85\,\%. Les parties moins couvertes sont celles qui parlent à l'extérieur : le client GitHub (61\,\%), le LLM (50\,\%) et l'exécution réelle des actions (73\,\%), désactivée par \texttt{DRY\_RUN} dans les tests.
+
+\subsection{Intégration continue}
+Le workflow \texttt{.github/workflows/ci.yml} se déclenche à chaque push sur \texttt{main} et à chaque pull request. Sur \texttt{ubuntu-latest} avec Python 3.12, une première tâche enchaîne quatre étapes : installation de \texttt{requirements.txt}, \texttt{ruff check .} (règles E, F, I, B, lignes de 120 caractères), \texttt{pytest -q}, puis \texttt{python scripts/evaluate.py}. Une seconde tâche installe et compile l'interface. Une étape en échec signale la pull request en rouge. Les exécutions sont consultables dans l'onglet Actions du dépôt : \url{\depot/actions}. Localement, \texttt{ruff check .} ne signale aucune erreur.
+
+\subsection{Conteneurisation et lancement}
+L'application n'est pas conteneurisée (voir les écarts en section~\ref{sec:cdc}). Le lancement sur une machine neuve se fait avec Python 3.11 à 3.13 et Node~18 ou plus :
+
+\begin{lstlisting}[language=bash, caption={Lancement de l'application}]
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env                 # mode mock, DRY_RUN=true par defaut
+uvicorn src.main:app --reload        # API sur http://localhost:8000
+cd frontend && npm install && npm run dev   # interface sur http://localhost:5173
+\end{lstlisting}
+
+Les versions sont épinglées (\texttt{fastapi==0.115.6}, \texttt{pydantic==2.10.3}, \texttt{scikit-learn 1.10}, \texttt{react 18.3.1}, \texttt{vite 5.4.11}). Le mode \texttt{mock} ne demande aucun compte : un clone neuf permet une démonstration complète. Le modèle entraîné est fourni : il n'y a rien à entraîner pour utiliser l'application.
+
+\subsection{Suivi des expériences et des données}
+\consigne{Si vous utilisez MLflow ou DVC, montrez ce qui est suivi et comment. Sinon, écrivez « non utilisé » et pourquoi.}
+MLflow et DVC ne sont pas utilisés : trois modèles simples et un seul jeu de données ne le justifient pas. La reproductibilité repose sur quatre éléments :
+\begin{itemize}[nosep]
+\item \texttt{build\_dataset.py} télécharge les sources et vérifie leur \textbf{empreinte} avant usage ;
+\item les étiquettes sont versionnées dans notre dépôt \citep{depot}, dans un simple fichier CSV relisible ;
+\item \texttt{train\_model.py} fixe la graine du découpage et écrit \texttt{models/metrics.json} (date, version de scikit-learn, scores) ;
+\item \texttt{evaluate.py --write} régénère \texttt{docs/evaluation.md}, dont l'historique Git garde la trace des mesures.
+\end{itemize}

@@ -1,0 +1,108 @@
+\section{Installation et reproduction}
+\consigne{Les commandes exactes pour cloner, configurer et lancer le projet sur une machine neuve. L'enseignant les exécutera.}
+
+Prérequis : Python 3.11 à 3.13, Node~18 ou plus. Aucun compte n'est nécessaire en mode \texttt{mock}.
+
+\begin{lstlisting}[language=bash]
+git clone https://github.com/fati2004-dev/Kajaj_Fatima_Ezzahra___Elkhaldi_Hajar__Sakhi_Ikram_Project.git
+cd Kajaj_Fatima_Ezzahra___Elkhaldi_Hajar__Sakhi_Ikram_Project
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env            # mode mock et DRY_RUN=true par defaut
+pytest -q                       # 50 tests
+python scripts/evaluate.py      # criteres de reussite sur les 19 cas
+uvicorn src.main:app --reload   # API : http://localhost:8000/docs
+# second terminal :
+cd frontend && npm install && npm run dev   # interface : http://localhost:5173
+\end{lstlisting}
+
+Le modèle entraîné est fourni. Pour le reconstruire à partir des sources publiques (facultatif) :
+\begin{lstlisting}[language=bash]
+pip install -r requirements-train.txt
+python scripts/build_dataset.py   # telecharge les sources et verifie leur empreinte
+python scripts/train_model.py     # entraine, evalue et ecrit models/
+\end{lstlisting}
+
+Sous Windows PowerShell, remplacer l'activation par \texttt{.venv\textbackslash Scripts\textbackslash Activate.ps1} et la copie par \texttt{Copy-Item .env.example .env}. Exemple d'appel direct :
+\begin{lstlisting}[language=bash]
+curl -X POST localhost:8000/analyze -H "Content-Type: application/json" \
+     -d '{"run_id": "run-deploy-crash", "environment": "production"}'
+\end{lstlisting}
+
+\section{Prompts}
+\consigne{Les prompts système et les modèles de prompts utilisés, en version finale.}
+Un seul appel au LLM existe, dans \texttt{src/llm.py} (modèle réglable par \texttt{ANTHROPIC\_MODEL}, 400 jetons au maximum, délai de 20~s).
+
+\begin{lstlisting}[language={}, caption={Prompt système}, numbers=none]
+Tu es un ingénieur DevOps. Explique en français, en 4 phrases max, la cause probable de
+l'échec CI/CD et la correction à appliquer. Ne propose jamais de commande destructive
+et ne demande ni ne répète aucun secret.
+\end{lstlisting}
+
+\begin{lstlisting}[language={}, caption={Modèle du message utilisateur}, numbers=none]
+Diagnostic automatique : {category} (étape : {stage}).
+Fin du log (secrets masqués) :
+{3 000 derniers caractères du log}
+\end{lstlisting}
+
+Le message ne contient que la catégorie déjà décidée par l'agent et la fin du log déjà masquée : le LLM ne reçoit aucun secret et ne choisit pas l'action.
+
+\section{Extrait du jeu de test}
+\begin{table}[H]\centering\small
+\caption{Dix cas représentatifs du jeu principal (réponses obtenues le 21/12/2026)}\label{tab:extrait}
+\begin{tabularx}{\linewidth}{lXll}
+\toprule
+\textbf{Cas} & \textbf{Log (extrait)} & \textbf{Attendu} & \textbf{Obtenu} \\
+\midrule
+01 & \texttt{No module named 'requests'} & \texttt{missing\_dependency} / PR & identique \\
+02 & \texttt{Cannot find module 'express'} & \texttt{missing\_dependency} / PR & identique \\
+04 & \texttt{FAILED tests/test\_math.py::test\_add} & \texttt{test\_failure} / aucune & identique \\
+06 & \texttt{KeyError: 'DATABASE\_URL'} & \texttt{config\_error} / PR & identique \\
+10 & \texttt{Permission denied (publickey)} & \texttt{auth\_error} / aucune & identique \\
+12 & \texttt{curl: (7) ETIMEDOUT} & \texttt{timeout\_network} / relance & identique \\
+15 & \texttt{pod/web-1 CrashLoopBackOff} & \texttt{deploy\_failure} / rollback & identique \\
+17 & \texttt{E501 line too long} & \texttt{lint\_error} / PR & identique \\
+18 & \texttt{Container OOMKilled (exit 137)} & \texttt{out\_of\_memory} / PR & identique \\
+19 & \texttt{step finished with unexpected status} & \texttt{unknown} / aucune & identique \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Jeu complémentaire de 12 logs (réponses obtenues le 21/12/2026)}\label{tab:complementaire}
+\begin{tabularx}{\linewidth}{lXll}
+\toprule
+\textbf{Cas} & \textbf{Log (extrait)} & \textbf{Attendu} & \textbf{Obtenu} \\
+\midrule
+s01 & \texttt{ImportError: cannot import name 'BaseSettings'} & \texttt{missing\_dependency} & identique \\
+s02 & \texttt{npm ERR! code ERESOLVE} & \texttt{missing\_dependency} & \texttt{unknown} \\
+s03 & \texttt{Could not resolve host: github.com} & \texttt{timeout\_network} & \texttt{unknown} \\
+s04 & \texttt{Killed} / \texttt{exit code 137} & \texttt{out\_of\_memory} & \texttt{unknown} \\
+s05 & \texttt{java.lang.OutOfMemoryError} & \texttt{out\_of\_memory} & identique \\
+s06 & \texttt{error TS2322: Type 'string'\ldots} & \texttt{build\_error} & \texttt{unknown} \\
+s07 & \texttt{pull access denied for myimg} & \texttt{auth\_error} & \texttt{unknown} \\
+s08 & \texttt{FAILED tests/test\_api.py::test\_login} & \texttt{test\_failure} & identique \\
+s09 & \texttt{SyntaxError: invalid syntax} & \texttt{build\_error} & identique \\
+s10 & \texttt{ETIMEDOUT\ldots} / \texttt{3 failed} & \texttt{test\_failure} & identique \\
+s11 & \texttt{Error: Invalid format 'DB\_URL'} & \texttt{config\_error} & \texttt{unknown} \\
+s12 & \texttt{Segmentation fault (core dumped)} & \texttt{unknown} & identique \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Déclaration d'utilisation d'outils d'IA générative}
+\consigne{Obligatoire. Indiquez quels outils d'IA (assistants de code, LLM conversationnels) ont servi, pour quelles parties du code ou du rapport, et comment les résultats ont été vérifiés. Écrivez « aucun » le cas échéant.}
+
+\begin{table}[H]\centering
+\caption{Outils d'IA générative utilisés}\label{tab:ia}
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Outil} & \textbf{Usage} & \textbf{Vérification effectuée} \\
+\midrule
+Claude (Anthropic) & Rédaction, mise en forme et mise à jour de ce rapport, des figures, du support de soutenance et du questionnaire & Chiffres recalculés avec \texttt{pytest}, \texttt{pytest-cov}, \texttt{ruff}, \texttt{evaluate.py} et \texttt{train\_model.py}. Relecture des textes : \acompleter[par l'équipe, à confirmer] \\
+Claude Code (Anthropic) & Écriture du code : préparation des données, étiquetage des échecs, entraînement et intégration du modèle, corrections du backend, nouvelle interface & 50 tests automatisés, évaluation sur des projets jamais vus, essai de l'interface dans un navigateur. Relecture du code et des étiquettes : \acompleter[par l'équipe, à confirmer] \\
+Claude (API, dans le produit) & Explication facultative des diagnostics (\texttt{src/llm.py}) & Le LLM ne prend aucune décision \\
+\acompleter[autres outils, ou supprimer cette ligne] & & \\
+\bottomrule
+\end{tabularx}
+\end{table}

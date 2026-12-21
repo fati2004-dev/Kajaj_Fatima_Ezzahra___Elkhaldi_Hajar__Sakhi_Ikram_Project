@@ -1,0 +1,70 @@
+\section{Architecture}\label{sec:archi}
+\redacteur{Kajaj Fatima Ezzahra}
+
+\consigne{Le schéma est obligatoire. Partez du schéma Mermaid du livrable 3, exportez-le en PDF ou PNG (par exemple sur mermaid.live) et placez-le dans \texttt{figures/}. Chaque composant du schéma est expliqué dans le texte et chaque choix technique est justifié face à au moins une alternative.}
+
+\insererfigure{architecture.pdf}{0.85}{Architecture du système}{fig:architecture}
+
+Le système est un monolithe Python modulaire : un fichier par responsabilité, ce qui rend chaque partie testable isolément (figure~\ref{fig:architecture}).
+
+\begin{itemize}[nosep]
+\item \textbf{Interface React} (\texttt{frontend/}) : quatre écrans pour analyser un log, suivre les incidents, comprendre les performances du modèle et consulter le journal.
+\item \textbf{API FastAPI} (\texttt{main.py}) : expose les routes REST, valide les entrées avec Pydantic et renvoie les erreurs dans un format stable.
+\item \textbf{Agent} (\texttt{agent.py}) : orchestre la boucle et enregistre les incidents.
+\item \textbf{Connecteur CI/CD} (\texttt{cicd.py}) : deux implémentations d'une même interface, \texttt{MockClient} (logs locaux) et \texttt{GitHubClient} (API GitHub Actions).
+\item \textbf{Analyseur} (\texttt{analyzer.py}) : masque les secrets, combine l'avis des règles et du modèle, et s'abstient en cas de doute.
+\item \textbf{Extraction} (\texttt{log\_signal.py}) : isole l'étape en échec et ses lignes utiles, à l'identique pour l'entraînement et la production.
+\item \textbf{Modèle} (\texttt{classifier.py}) : donne une probabilité par catégorie et les mots qui ont le plus compté.
+\item \textbf{LLM optionnel} (\texttt{llm.py}) : rédige une explication en français ; il n'influence jamais la décision.
+\item \textbf{Politique} (\texttt{policy.py}) : attribue un risque et décide entre action automatique, validation humaine ou rien.
+\item \textbf{Actions} (\texttt{actions.py}) : exécute la relance, le rollback ou la PR, ou les simule si \texttt{DRY\_RUN=true}.
+\item \textbf{Audit et incidents} (\texttt{audit.py}, \texttt{store.py}) : écrivent chaque événement et chaque incident dans SQLite.
+\end{itemize}
+
+\subsection{Composants}
+
+\begin{table}[H]\centering\small
+\caption{Composants et choix techniques}\label{tab:composants}
+\begin{tabularx}{\linewidth}{>{\raggedright}p{2.2cm}>{\raggedright}p{2.6cm}>{\raggedright}p{2.6cm}X}
+\toprule
+\textbf{Composant} & \textbf{Technologie} & \textbf{Alternative écartée} & \textbf{Justification} \\
+\midrule
+Diagnostic & Règles + TF-IDF et régression logistique \citep{sklearn} & Règles seules ; LLM seul ; réseau de neurones & Les règles seules ratent deux échecs réels sur trois. Un LLM peut halluciner et coûte à chaque appel. Un réseau profond demande plus de données que nos 671 échecs. Le modèle retenu est léger (3,5~Mo), sans GPU, et montre les mots qui ont compté. \\
+Recherche ou mémoire & SQLite (bibliothèque standard Python) & PostgreSQL & Aucun serveur à installer ; suffisant pour l'audit et les incidents d'une seule instance. Pas de recherche documentaire (RAG) : le diagnostic ne dépend pas d'une base de connaissances. \\
+API & FastAPI \citep{fastapi} & Flask & Validation automatique par Pydantic \citep{pydantic}, documentation interactive \texttt{/docs}, typage des réponses. \\
+Interface & React + Vite \citep{react,vite} & Streamlit & Composants simples et proxy de développement vers l'API ; séparation nette entre interface et logique métier. \\
+Orchestration & Boucle Python écrite par l'équipe & LangChain / LangGraph & Quatre étapes fixes : une bibliothèque d'agents ajouterait une dépendance lourde sans bénéfice. \\
+CI/CD cible & GitHub Actions \citep{githubactions} & Jenkins & Dépôt déjà sur GitHub ; API de logs, de relance et \emph{workflow\_dispatch} pour le rollback. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Combiner les règles et le modèle}\label{sec:hybride}
+Les deux méthodes ont des qualités opposées. Une règle est précise et explicable, mais ne connaît que les formulations prévues. Le modèle généralise, mais peut se tromper avec assurance. La fonction \texttt{combine} les associe selon un ordre simple (figure~\ref{fig:decision}).
+
+\insererfigure{decision.pdf}{0.72}{Fusion de l'avis des règles et du modèle}{fig:decision}
+
+\begin{itemize}[nosep]
+\item Les catégories \textbf{sensibles} (authentification, mémoire, déploiement) sont réservées aux règles : le modèle ne peut jamais provoquer un rollback.
+\item En cas de désaccord, la règle l'emporte, sauf si le modèle dépasse 0,85.
+\item Sans règle, le modèle doit atteindre 0,50 et l'agent doit pouvoir montrer des lignes de preuve. Sinon, il s'abstient.
+\item Si le fichier du modèle est absent, l'agent continue avec les règles seules.
+\end{itemize}
+
+\subsection{Parcours d'une requête}
+Suivons la figure~\ref{fig:architecture} pour l'analyse du run \texttt{run-deploy-crash} en production :
+\begin{enumerate}[nosep]
+\item L'utilisateur choisit l'exemple et clique sur « Analyser ». L'interface envoie \texttt{POST /api/analyze} ; le proxy Vite le transmet à \texttt{POST /analyze} sur le port 8000.
+\item FastAPI valide le corps : il faut \texttt{run\_id} ou \texttt{log\_text}, et \texttt{environment} vaut \texttt{dev}, \texttt{staging} ou \texttt{production}.
+\item \texttt{Agent.handle} récupère le log via le connecteur, puis appelle l'analyseur. Le déploiement est une catégorie sensible : la règle décide seule. Résultat : catégorie \texttt{deploy\_failure}, confiance 0,92, trois lignes de preuve.
+\item Le LLM est appelé si une clé API est configurée ; sinon, l'étape est notée « non utilisée ».
+\item La politique classe le rollback en risque élevé : validation humaine obligatoire.
+\item L'agent crée l'incident au statut \texttt{awaiting\_approval}, écrit deux événements d'audit (\texttt{diagnosed}, \texttt{approval\_requested}) et renvoie l'incident en JSON.
+\item Quand l'ingénieur clique sur « Approuver », \texttt{POST /incidents/\{id\}/approve} exécute (ou simule) le rollback, passe l'incident à \texttt{executed} et écrit \texttt{approved\_and\_executed}. L'interface demande une confirmation, car le risque est élevé.
+\end{enumerate}
+
+\subsection{Agents et orchestration}
+\consigne{Rôle de chaque agent, outils qu'il peut appeler, façon dont les agents échangent. Obligatoire pour une équipe de 4.}
+Le système comporte \textbf{un seul agent}. Il dispose de quatre outils, appelés toujours dans le même ordre (figure~\ref{fig:boucle}) : \texttt{fetch\_logs}, \texttt{analyze\_logs}, \texttt{explain\_with\_llm} (optionnel) et \texttt{policy}. Chaque appel ajoute une entrée à la \emph{trace} de l'incident, renvoyée au client. L'agent ne choisit pas librement ses actions : c'est la politique qui décide, à partir de l'action recommandée et de la confiance.
+
+\insererfigure{boucle.pdf}{0.85}{Boucle de l'agent et statuts possibles d'un incident}{fig:boucle}

@@ -26,6 +26,7 @@ class Settings:
     github_repo: str
     github_rollback_workflow: str
     cors_origins: list[str]
+    github_webhook_secret: str
 
 
 def get_settings() -> Settings:
@@ -45,4 +46,5 @@ def get_settings() -> Settings:
         github_rollback_workflow=os.getenv("GITHUB_ROLLBACK_WORKFLOW", "rollback.yml"),
         cors_origins=[o.strip() for o in os.getenv(
             "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()],
+        github_webhook_secret=os.getenv("GITHUB_WEBHOOK_SECRET", ""),
     )

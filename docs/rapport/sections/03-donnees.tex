@@ -1,0 +1,51 @@
+\section{Données}\label{sec:donnees}
+\redacteur{El Khaldi Hajar}
+
+\consigne{Reprenez le livrable 2 et complétez-le avec ce que vous avez réellement fait : prétraitement, nettoyage, découpage. Citez la source et sa licence dans la bibliographie.}
+
+La première version de l'agent n'utilisait que des logs écrits par l'équipe. Ils sont utiles pour la démonstration, mais trop courts et trop propres pour entraîner ou mesurer un modèle. Nous utilisons maintenant de \textbf{vrais logs d'échec} de projets publics.
+
+\subsection{Choix des sources}
+Plusieurs jeux ont été examinés. Le jeu \emph{AI-Driven CI/CD Pipeline Logs} de Kaggle a été écarté : ses messages sont génériques (« Task execution failed. ») et n'indiquent jamais la cause. Un jeu Jenkins de Hugging Face a été écarté car ses logs sont synthétiques. Les deux sources retenues contiennent des logs complets et authentiques.
+
+\begin{table}[H]\centering
+\caption{Description du jeu de données}\label{tab:donnees}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Sources & \textbf{LogChunks} \citep{logchunks} : 797 logs Travis CI, 80 dépôts ; \textbf{CI-REPAIR-BENCH} \citep{cirepair} : 565 runs GitHub Actions en échec, 100 dépôts \\
+Licences & LogChunks : CC-BY 4.0. CI-REPAIR-BENCH : licence non précisée, donc ses textes ne sont pas redistribués ; ils sont téléchargés par notre script \\
+Volume retenu & 1\,986 extraits étiquetés, soit \textbf{671 échecs distincts} dans 176 dépôts (339 de LogChunks, 332 de CI-REPAIR-BENCH) \\
+Format & Texte ; étiquettes dans \texttt{data/dataset/annotations.csv} (clé, dépôt, identifiant d'échec, catégorie) \\
+Cible & Six catégories apprises : tests, lint, build, réseau, dépendance, configuration \\
+Données personnelles & Les logs publics peuvent citer des noms d'utilisateurs. Les secrets sont masqués avant toute écriture \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\insererfigure{repartition.pdf}{0.7}{Répartition des échecs réels par catégorie}{fig:repartition}
+
+Les classes sont déséquilibrées (figure~\ref{fig:repartition}) : les tests et le lint représentent près des trois quarts des échecs. Les catégories authentification, mémoire et déploiement sont absentes ou presque des logs publics : elles restent traitées par des règles.
+
+\subsection{Étiquetage}
+Les étiquettes d'origine ne convenaient pas : celles de CI-REPAIR-BENCH décrivent le commit de réparation, pas la cause visible dans le log. Chaque échec a donc été réétiqueté selon nos catégories. \textbf{Cet étiquetage a été réalisé avec l'aide d'une IA} (Claude), à partir des lignes d'erreur. Il n'est pas parfait : l'équipe doit en relire un échantillon, et les scores de la section~\ref{sec:eval} dépendent de sa qualité.
+
+\subsection{Prétraitement}
+Un vrai log fait souvent des centaines de lignes, parfois plusieurs mégaoctets, et l'erreur n'est pas toujours à la fin. Le même code sert à l'entraînement et en production, pour que le modèle voie toujours le même type de texte :
+\begin{enumerate}[nosep]
+\item \textbf{Validation} : un log vide est refusé (erreur 422 côté API).
+\item \textbf{Masquage des secrets} : jetons GitHub (\texttt{ghp\_\ldots}), clés AWS (\texttt{AKIA\ldots}), clés \texttt{sk-\ldots} et affectations \texttt{password=}, \texttt{token=}, \texttt{secret=} ou \texttt{api\_key=}.
+\item \textbf{Nettoyage} (\texttt{log\_signal.py}) : horodatages, couleurs et marqueurs propres à la CI sont retirés.
+\item \textbf{Extraction} : l'étape en échec est repérée, puis réduite à son en-tête, ses lignes d'erreur et sa fin (environ 60 lignes au maximum).
+\item \textbf{Normalisation} (\texttt{classifier.py}) : URL, chemins, empreintes et nombres sont remplacés par des mots neutres. Le modèle apprend ainsi l'erreur, pas le nom du projet.
+\end{enumerate}
+
+\subsection{Découpage et jeux de test}
+Un même échec apparaît souvent dans plusieurs runs d'un même projet. Un découpage au hasard placerait des quasi-copies en entraînement et en test, et gonflerait les scores. Nous utilisons donc une \textbf{validation croisée à 5 plis groupée par dépôt} : un projet n'est jamais à la fois en entraînement et en test, et la mesure ne compte que les échecs distincts.
+
+Deux petits jeux complètent cette mesure :
+\begin{itemize}[nosep]
+\item \textbf{19 cas écrits par l'équipe} (\texttt{data/eval\_cases.json}), rejoués à chaque push. Ils servent de test de non-régression : écrits avec les règles, ils surestiment la qualité réelle.
+\item \textbf{12 logs complémentaires}, avec des formulations que les règles ne visaient pas (annexe).
+\end{itemize}
+
+Pour la démonstration, l'application propose 15 exemples : 8 scénarios simulés et 7 vrais logs de LogChunks, exclus de l'entraînement du modèle livré.

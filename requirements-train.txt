@@ -1,0 +1,3 @@
+# Uniquement pour reconstruire le corpus et réentraîner le modèle.
+-r requirements.txt
+pyarrow==26.0.1

@@ -1,182 +1,157 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
 import { Icon } from "./Icons.jsx";
-import { ACTION } from "./labels.js";
-import AnalyzePanel from "./components/AnalyzePanel.jsx";
-import AuditLog from "./components/AuditLog.jsx";
-import IncidentDrawer from "./components/IncidentDrawer.jsx";
-import IncidentList from "./components/IncidentList.jsx";
-import { CategoryChart, PolicyPanel, Stats } from "./components/Insights.jsx";
+import AnalyzeView from "./components/AnalyzeView.jsx";
+import AuditView from "./components/AuditView.jsx";
+import IncidentsView from "./components/IncidentsView.jsx";
+import ModelView from "./components/ModelView.jsx";
 import { ConfirmDialog, Toasts } from "./components/Overlays.jsx";
 
 const POLL_MS = 5000;
+const VIEWS = [["analyser", "Analyser", "search"], ["incidents", "Incidents", "inbox"], ["modele", "Modèle", "chart"], ["journal", "Journal", "book"]];
 
-const initialTheme = () =>
-  localStorage.getItem("theme") ||
-  (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-
-const ANALYZE_TOAST = {
-  resolved_auto: ["green", "Résolu automatiquement"],
-  awaiting_approval: ["amber", "Validation humaine requise"],
-  no_action: ["slate", "Escaladé, aucune action"],
-  failed: ["red", "L'action automatique a échoué"],
+// Adresse : #/vue ou #/incidents/<id>, pour garder les liens et le bouton Précédent.
+const readRoute = () => {
+  const [view, id] = window.location.hash.replace(/^#\/?/, "").split("/");
+  return { view: VIEWS.some(([v]) => v === view) ? view : "analyser", id: id || null };
 };
+const go = (view, id) => { window.location.hash = `/${view}${id ? `/${id}` : ""}`; };
 
 export default function App() {
+  const [route, setRoute] = useState(readRoute);
   const [health, setHealth] = useState(null);
   const [online, setOnline] = useState(true);
   const [runs, setRuns] = useState([]);
+  const [card, setCard] = useState(null);
   const [incidents, setIncidents] = useState([]);
+  const [stats, setStats] = useState(null);
   const [audit, setAudit] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
+  const [resultId, setResultId] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState([]);
-  const [lastSync, setLastSync] = useState(null);
-  const [theme, setTheme] = useState(initialTheme);
-  const [autoRefresh, setAutoRefresh] = useState(() => localStorage.getItem("autoRefresh") !== "false");
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") ||
+    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+
+  useEffect(() => {
+    const onHash = () => { setRoute(readRoute()); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
   }, [theme]);
 
-  useEffect(() => localStorage.setItem("autoRefresh", String(autoRefresh)), [autoRefresh]);
-
   const dismiss = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   const toast = useCallback((tone, title, text) => {
     const id = Math.random().toString(36).slice(2);
-    setToasts((t) => [...t.slice(-3), { id, tone, title, text }]);
-    setTimeout(() => dismiss(id), 4500);
+    setToasts((t) => [...t.slice(-2), { id, tone, title, text }]);
+    setTimeout(() => dismiss(id), 5000);
   }, [dismiss]);
 
   const refresh = useCallback(async () => {
     try {
-      const [h, inc, aud] = await Promise.all([api("/health"), api("/incidents"), api("/audit?limit=50")]);
-      setHealth(h);
-      setIncidents(inc);
-      setAudit(aud);
-      setOnline(true);
-      setLastSync(new Date());
-    } catch (e) {
+      const [h, i, s, a] = await Promise.all([api("/health"), api("/incidents"), api("/stats"), api("/audit?limit=200")]);
+      setHealth(h); setIncidents(i); setStats(s); setAudit(a); setOnline(true);
+    } catch {
       setOnline(false);
-      throw e;
     }
   }, []);
 
   useEffect(() => {
-    refresh().catch((e) => toast("red", "Backend injoignable", e.message));
-  }, [refresh, toast]);
-
-  // La liste des runs est chargée dès que l'API répond (et rechargée si elle revient en ligne).
-  useEffect(() => {
-    if (online && runs.length === 0) api("/runs").then(setRuns).catch(() => {});
-  }, [online, runs.length]);
-
-  useEffect(() => {
-    if (!autoRefresh) return undefined;
-    const t = setInterval(() => !document.hidden && refresh().catch(() => {}), POLL_MS);
+    refresh();
+    const t = setInterval(() => !document.hidden && refresh(), POLL_MS);
     return () => clearInterval(t);
-  }, [autoRefresh, refresh]);
+  }, [refresh]);
+
+  // Chargés quand l'API est joignable (et de nouveau si elle revient en ligne).
+  useEffect(() => {
+    if (!online) return;
+    api("/runs/details").then(setRuns).catch(() => setRuns([]));
+    api("/model").then(setCard).catch(() => {});
+  }, [online]);
 
   const analyze = async (payload) => {
     setBusy(true);
     try {
-      const inc = await api("/analyze", { method: "POST", body: JSON.stringify(payload) });
+      const incident = await api("/analyze", { method: "POST", body: JSON.stringify(payload) });
       await refresh();
-      setSelectedId(inc.id);
-      const [tone, title] = ANALYZE_TOAST[inc.status] || ["blue", "Analyse terminée"];
-      toast(tone, title, `#${inc.id} · ${inc.diagnosis.category} · ${Math.round(inc.diagnosis.confidence * 100)} %`);
+      setResultId(incident.id);
+      window.scrollTo(0, 0);
     } catch (e) {
-      toast("red", "Analyse impossible", e.message);
+      toast("bad", "Analyse impossible", e.message);
     } finally {
       setBusy(false);
     }
   };
 
   const runDecision = async (incident, verb) => {
+    setBusy(true);
     try {
-      const inc = await api(`/incidents/${incident.id}/${verb}`, { method: "POST" });
+      const updated = await api(`/incidents/${incident.id}/${verb}`, { method: "POST" });
       await refresh();
-      const action = ACTION[inc.diagnosis.recommended_action];
-      if (verb === "reject") toast("slate", "Action rejetée", `#${inc.id} clôturé sans action.`);
-      else if (inc.status === "failed") toast("red", "Échec de l'action", inc.action_result?.error || action);
-      else toast("green", "Action exécutée", inc.action_result?.simulated ? `${action} simulé (DRY_RUN).` : `${action} lancé.`);
+      if (updated.status === "failed") toast("bad", "L'action a échoué", updated.action_result?.error);
+      else toast("good", verb === "reject" ? "Action refusée" : updated.action_result?.simulated ? "Action simulée" : "Action exécutée");
     } catch (e) {
-      toast("red", "Décision impossible", e.message);
+      toast("bad", "Décision impossible", e.message);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const decide = (incident, verb) => {
-    if (verb === "approve" && incident.decision.risk === "high") setConfirm(incident);
-    else runDecision(incident, verb);
-  };
+  const decide = (incident, verb) =>
+    (verb === "approve" && incident.decision.risk === "high" ? setConfirm(incident) : runDecision(incident, verb));
 
-  const closeDrawer = useCallback(() => setSelectedId(null), []);
-  const cancelConfirm = useCallback(() => setConfirm(null), []);
-  const selected = incidents.find((i) => i.id === selectedId) || null;
-  const knownIds = useMemo(() => new Set(incidents.map((i) => i.id)), [incidents]);
   const threshold = health?.confidence_threshold ?? 0.7;
+  const find = (id) => incidents.find((i) => i.id === id) || null;
+  const open = (id) => (find(id) ? go("incidents", id) : toast("bad", "Incident introuvable", "Il n'est plus enregistré."));
+  const waiting = stats?.awaiting_approval || 0;
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <div className="logo"><Icon name="bot" size={20} /></div>
-          <div>
-            <h1>Agent DevOps</h1>
-            <p>Surveillance et remédiation CI/CD</p>
-          </div>
+      <nav className="side" aria-label="Navigation principale">
+        <a className="brand" href="#/analyser"><span className="logo"><Icon name="zap" size={18} /></span>Agent DevOps</a>
+        <div className="links">
+          {VIEWS.map(([v, label, icon]) => (
+            <a key={v} href={`#/${v}`} aria-current={route.view === v ? "page" : undefined}
+              onClick={() => v === "analyser" && setResultId(null)}>
+              <Icon name={icon} size={18} /><span>{label}</span>
+              {v === "incidents" && waiting > 0 && <b className="count" title="Actions à valider">{waiting}</b>}
+            </a>
+          ))}
         </div>
-        <div className="topbar-status">
-          <span className={`pill ${online ? "ok" : "down"}`}><span className="pulse" />{online ? "API en ligne" : "API hors ligne"}</span>
-          {health && <span className="pill">mode {health.mode}</span>}
-          {health && (health.dry_run
-            ? <span className="pill tone-green"><Icon name="shield" size={12} /> DRY_RUN</span>
-            : <span className="pill tone-red"><Icon name="alert" size={12} /> Actions réelles</span>)}
-        </div>
-        <div className="topbar-actions">
-          {lastSync && <span className="muted small hide-sm">Synchro {lastSync.toLocaleTimeString("fr-FR")}</span>}
-          <button className={`icon-btn ${autoRefresh ? "active" : ""}`} onClick={() => setAutoRefresh((a) => !a)}
-            title={autoRefresh ? "Suspendre l'actualisation auto" : "Activer l'actualisation auto (5 s)"}>
-            <Icon name={autoRefresh ? "pause" : "play"} />
-          </button>
-          <button className="icon-btn" title="Rafraîchir"
-            onClick={() => refresh().then(() => toast("blue", "Données à jour")).catch((e) => toast("red", "Rafraîchissement impossible", e.message))}>
-            <Icon name="refresh" />
-          </button>
-          <button className="icon-btn" title="Changer de thème" onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
-            <Icon name={theme === "dark" ? "sun" : "moon"} />
+        <div className="side-foot">
+          {health && (
+            <p className={`mode ${health.dry_run ? "" : "live"}`} title={health.dry_run ? "Mode simulation" : "Mode réel"}>
+              <Icon name={health.dry_run ? "shield" : "alert"} size={16} />
+              <span>{health.dry_run ? "Simulation : rien n'est modifié" : "Mode réel : les actions sont exécutées"}</span></p>
+          )}
+          <button className="btn quiet" aria-label="Changer de thème" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+            <Icon name={theme === "dark" ? "sun" : "moon"} size={16} /><span>{theme === "dark" ? "Thème clair" : "Thème sombre"}</span>
           </button>
         </div>
-      </header>
+      </nav>
 
-      <main className="content">
-        {!online && (
-          <div className="banner tone-red">
-            <Icon name="alert" />
-            <span>Impossible de joindre l'API. Démarrez le backend (<code>uvicorn src.main:app</code>) ou vérifiez <code>API_URL</code> dans la config Vite.</span>
-          </div>
+      <main>
+        {!online && <p className="offline" role="alert"><Icon name="alert" size={18} />
+          <span>Le serveur ne répond pas. Démarrez-le avec <code>uvicorn src.main:app</code> : la page se reconnectera seule.</span></p>}
+        {route.view === "analyser" && (
+          <AnalyzeView runs={runs} incidents={incidents} result={find(resultId)} threshold={threshold} busy={busy}
+            onAnalyze={analyze} onReset={() => setResultId(null)} onOpen={open} onDecide={decide}
+            onNotice={(t, m) => toast("good", t, m)} />
         )}
-        <Stats incidents={incidents} />
-        <div className="grid">
-          <div className="col">
-            <AnalyzePanel runs={runs} busy={busy} onAnalyze={analyze} onError={(t, m) => toast("amber", t, m)} />
-            <PolicyPanel health={health} />
-            <CategoryChart incidents={incidents} />
-          </div>
-          <div className="col">
-            <IncidentList incidents={incidents} selectedId={selectedId} threshold={threshold}
-              onSelect={setSelectedId} onDecide={decide} />
-            <AuditLog events={audit} knownIds={knownIds} onOpen={setSelectedId} />
-          </div>
-        </div>
+        {route.view === "incidents" && (
+          <IncidentsView incidents={incidents} stats={stats} selected={find(route.id)} threshold={threshold} busy={busy}
+            onOpen={open} onClose={() => go("incidents")} onDecide={decide} onStart={() => go("analyser")} />
+        )}
+        {route.view === "modele" && <ModelView card={card} threshold={threshold} />}
+        {route.view === "journal" && <AuditView events={audit} onOpen={open} />}
       </main>
 
-      <IncidentDrawer incident={selected} threshold={threshold} paused={Boolean(confirm)}
-        onClose={closeDrawer} onDecide={decide} />
-      <ConfirmDialog incident={confirm} dryRun={health?.dry_run ?? true} onCancel={cancelConfirm}
-        onConfirm={() => { const inc = confirm; setConfirm(null); runDecision(inc, "approve"); }} />
+      <ConfirmDialog incident={confirm} dryRun={health?.dry_run ?? true} onCancel={() => setConfirm(null)}
+        onConfirm={() => { const i = confirm; setConfirm(null); runDecision(i, "approve"); }} />
       <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>
   );

@@ -1,7 +1,8 @@
 """Boucle de l'agent : récupérer les logs -> analyser -> expliquer -> décider -> (agir)."""
 import uuid
+from collections import Counter
 
-from . import actions, audit, llm, policy
+from . import actions, audit, llm, policy, store
 from .analyzer import analyze, prepare_log
 from .cicd import CICDClient, CICDError
 from .config import Settings
@@ -19,7 +20,6 @@ class InvalidState(Exception):
 class Agent:
     def __init__(self, client: CICDClient, settings: Settings):
         self.client, self.settings = client, settings
-        self.incidents: dict[str, Incident] = {}
 
     # -- outils de l'agent (chaque appel est tracé) ---------------------------------
     def handle(self, req: AnalyzeRequest) -> Incident:
@@ -36,7 +36,7 @@ class Agent:
         # Outil 2 : analyze_logs
         diagnosis = analyze(raw, self.settings.max_log_chars)
         trace.append({"tool": "analyze_logs", "category": diagnosis.category,
-                      "confidence": diagnosis.confidence, "abstained": diagnosis.abstained})
+                      "confidence": diagnosis.confidence, "method": diagnosis.method, "abstained": diagnosis.abstained})
 
         # Outil 3 (optionnel) : explain_with_llm — jamais bloquant
         tail = prepare_log(raw, self.settings.max_log_chars)
@@ -67,14 +67,14 @@ class Agent:
             incident.status = "awaiting_approval"
             audit.log_event(incident.id, "agent", "approval_requested",
                             {"action": diagnosis.recommended_action, "reason": decision.reason})
-        self.incidents[incident.id] = incident
+        store.save(incident)
         return incident
 
     def _retries(self, run_id: str | None) -> int:
         """Nombre de relances automatiques déjà effectuées pour ce run."""
         if not run_id:
             return 0
-        return sum(1 for i in self.incidents.values()
+        return sum(1 for i in store.list_all()
                    if i.run_id == run_id and i.status == "resolved_auto"
                    and i.diagnosis.recommended_action == "rerun_job")
 
@@ -89,7 +89,7 @@ class Agent:
 
     # -- validation humaine -----------------------------------------------------------
     def _pending(self, incident_id: str) -> Incident:
-        incident = self.incidents.get(incident_id)
+        incident = store.get(incident_id)
         if incident is None:
             raise IncidentNotFound(incident_id)
         if incident.status != "awaiting_approval":
@@ -100,6 +100,7 @@ class Agent:
         incident = self._pending(incident_id)
         ok = self._execute(incident)
         incident.status = "executed" if ok else "failed"
+        store.save(incident)
         audit.log_event(incident.id, approver,
                         "approved_and_executed" if ok else "approved_but_failed",
                         incident.action_result)
@@ -108,5 +109,30 @@ class Agent:
     def reject(self, incident_id: str, approver: str = "human") -> Incident:
         incident = self._pending(incident_id)
         incident.status = "rejected"
+        store.save(incident)
         audit.log_event(incident.id, approver, "rejected", {})
         return incident
+
+    # -- lecture / statistiques -------------------------------------------------------
+    def list_incidents(self) -> list[Incident]:
+        return store.list_all()
+
+    def get_incident(self, incident_id: str) -> Incident:
+        incident = store.get(incident_id)
+        if incident is None:
+            raise IncidentNotFound(incident_id)
+        return incident
+
+    def stats(self) -> dict:
+        items = store.list_all()
+        by_status = Counter(i.status for i in items)
+        confidences = [i.diagnosis.confidence for i in items if not i.diagnosis.abstained]
+        return {
+            "total": len(items),
+            "by_category": dict(Counter(i.diagnosis.category for i in items)),
+            "by_status": dict(by_status),
+            "auto_resolved": by_status.get("resolved_auto", 0),
+            "awaiting_approval": by_status.get("awaiting_approval", 0),
+            "abstentions": sum(i.diagnosis.abstained for i in items),
+            "avg_confidence": round(sum(confidences) / len(confidences), 2) if confidences else 0.0,
+        }

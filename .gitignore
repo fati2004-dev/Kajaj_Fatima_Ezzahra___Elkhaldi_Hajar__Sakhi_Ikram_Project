@@ -19,3 +19,6 @@ frontend/dist/
 *.synctex.gz
 
 !data/logs/*.log
+
+# Corpus reconstruit par scripts/build_dataset.py (licence de CI-REPAIR-BENCH non précisée)
+data/dataset/*.jsonl.gz

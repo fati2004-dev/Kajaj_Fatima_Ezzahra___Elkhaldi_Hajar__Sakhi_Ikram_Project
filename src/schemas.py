@@ -26,6 +26,11 @@ class AnalyzeRequest(BaseModel):
         return self
 
 
+class Alternative(BaseModel):
+    category: str
+    probability: float
+
+
 class Diagnosis(BaseModel):
     category: str
     stage: str
@@ -35,6 +40,9 @@ class Diagnosis(BaseModel):
     recommended_action: Action
     evidence: list[str] = []
     abstained: bool = False
+    method: Literal["rules", "model", "both"] = "rules"
+    alternatives: list[Alternative] = []  # avis du modèle, du plus au moins probable
+    key_terms: list[str] = []             # mots du log qui ont le plus pesé dans la décision
 
 
 class Decision(BaseModel):

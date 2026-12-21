@@ -1,0 +1,49 @@
+\section{Gestion de projet}\label{sec:gestion}
+\redacteur{Sakhi Ikram}
+
+\consigne{Critère P7 et preuve pour le coefficient individuel. Le tableau des contributions doit être cohérent avec les rapports hebdomadaires et l'historique Git. Chaque membre relit et valide sa propre ligne.}
+
+\subsection{Planning prévu et réel}
+Les dates de la colonne « Réalisé » sont celles des commits du dépôt. La pull request GitHub réelle (priorité C) n'a pas été faite. L'étiquette \texttt{v1.0.0} est à poser sur le commit rendu.
+
+\begin{table}[H]\centering
+\caption{Jalons prévus et atteints}\label{tab:planning}
+\begin{tabularx}{\linewidth}{lXXl}
+\toprule
+\textbf{Semaine} & \textbf{Jalon prévu} & \textbf{Réalisé} & \textbf{Écart} \\
+\midrule
+1 & Dossier de lancement, prototype en script & Fiche de suivi et cadrage déposés (9 et 16/11) & aucun \\
+2 & Agent exposé par l'API, premiers tests & Dépôt du 23/11 : agent, API, interface, 20 tests, CI, 19 cas & en avance \\
+3 & MVP complet, Docker et CI & CI ; stockage SQLite (PR \#2) et ses 7 tests (PR \#3), 6--7/12 & sans Docker \\
+4 & Évaluation, gel du code, soutenance & Évaluation et rapport (14/12) ; stockage branché, statistiques et webhook (PR \#5, 15/12) & tag à poser \\
+5 & -- & Données réelles, modèle entraîné, nouvelle interface, documents mis à jour (21/12) & ajout \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Contributions}
+
+\begin{table}[H]\centering
+\caption{Contribution de chaque membre}\label{tab:contributions}
+\begin{tabularx}{\linewidth}{>{\raggedright}p{2.6cm}XXl}
+\toprule
+\textbf{Membre} & \textbf{Fonctionnalités et parties réalisées} & \textbf{Sections du rapport} & \textbf{Part (\%)} \\
+\midrule
+Kajaj Fatima Ezzahra & Création du dépôt, cahier des charges et fiche de la semaine~1, backend initial (agent, analyseur, politique, API), CI & 1, 4, 5 & 34 \\
+El Khaldi Hajar & Stockage SQLite des incidents et ses 7 tests, base de l'interface (\texttt{api.js}, \texttt{labels.js}), guide débutant, revue et fusion des PR \#2 et \#3 & 2, 3, 6 & 33 \\
+Sakhi Ikram & Évaluation (jeu de 19 cas, jeu complémentaire), analyse de sécurité et des risques, documentation, support de soutenance & 7, 8, 9, 10 & 33 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les données réelles, le modèle et la nouvelle interface (21/12) ont été développés avec l'assistance de Claude Code, comme déclaré en annexe. Relecture et validation de cette partie : \acompleter[qui a relu quoi : étiquettes, modèle, interface].
+
+\subsection{Difficultés rencontrées}
+\begin{itemize}[nosep]
+\item \textbf{Trouver de vraies données.} Beaucoup de jeux « CI/CD » publics sont synthétiques ou ne donnent pas la cause de l'échec. Nous avons vérifié le contenu de chaque jeu avant de l'utiliser, et en avons retenu deux.
+\item \textbf{Des logs réels très différents des exemples.} L'erreur n'est pas toujours à la fin et un run peut échouer à plusieurs endroits. Il a fallu écrire une étape d'extraction, partagée par l'entraînement et la production.
+\item \textbf{Une première fusion décevante.} La première combinaison des règles et du modèle faisait échouer cinq tests. Des règles trop larges ont été corrigées (par exemple, un test ignoré était compté comme un échec) et le modèle doit maintenant être très sûr pour contredire une règle.
+\item \textbf{Tester sans compte GitHub ni clé LLM.} Nous avons défini une interface commune \texttt{CICDClient} avec une implémentation \texttt{MockClient} : tous les tests et la démonstration tournent hors ligne.
+\item \textbf{Compatibilité de Python.} Avec Python 3.14, la version épinglée de \texttt{pydantic-core} doit être compilée ; le README précise désormais d'utiliser Python 3.11 à 3.13.
+\item \textbf{Deux versions en parallèle.} L'interface et le backend ont évolué dans deux branches à la fois. Les fonctions des deux ont été réunies, et l'interface réécrite. Fusionner plus tôt et plus souvent aurait évité ce travail.
+\end{itemize}

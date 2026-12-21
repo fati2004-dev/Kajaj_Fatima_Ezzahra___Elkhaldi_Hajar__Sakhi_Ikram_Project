@@ -1,0 +1,54 @@
+{
+  "_source": "LogChunks, Brandt et al. 2020, CC-BY 4.0, https://doi.org/10.5281/zenodo.3632351. Secrets masqués. Ces échecs sont exclus de l'entraînement du modèle livré.",
+  "runs": {
+    "real-rust-build": {
+      "repository": "jwilm/alacritty",
+      "language": "Rust",
+      "ci": "Travis CI",
+      "failure_id": "lc-284",
+      "origin": "Rust/jwilm@alacritty/failed/564527447.log"
+    },
+    "real-swift-toolchain": {
+      "repository": "SwiftyJSON/SwiftyJSON",
+      "language": "Swift",
+      "ci": "Travis CI",
+      "failure_id": "lc-326",
+      "origin": "Swift/SwiftyJSON@SwiftyJSON/failed/347096816.log"
+    },
+    "real-clojure-rakefile": {
+      "repository": "technomancy/leiningen",
+      "language": "Clojure",
+      "ci": "Travis CI",
+      "failure_id": "lc-45",
+      "origin": "Clojure/technomancy@leiningen/failed/239432824.log"
+    },
+    "real-ruby-rubocop": {
+      "repository": "jekyll/jekyll",
+      "language": "Ruby",
+      "ci": "Travis CI",
+      "failure_id": "lc-266",
+      "origin": "Ruby/jekyll@jekyll/failed/565960060.log"
+    },
+    "real-php-unittest": {
+      "repository": "bcit-ci/CodeIgniter",
+      "language": "PHP",
+      "ci": "Travis CI",
+      "failure_id": "lc-204",
+      "origin": "PHP/bcit-ci@CodeIgniter/failed/476896825.log"
+    },
+    "real-java-rxjava": {
+      "repository": "ReactiveX/RxJava",
+      "language": "Java",
+      "ci": "Travis CI",
+      "failure_id": "lc-156",
+      "origin": "Java/ReactiveX@RxJava/failed/561008032.log"
+    },
+    "real-rust-ssl": {
+      "repository": "jwilm/alacritty",
+      "language": "Rust",
+      "ci": "Travis CI",
+      "failure_id": "lc-285",
+      "origin": "Rust/jwilm@alacritty/failed/564632044.log"
+    }
+  }
+}

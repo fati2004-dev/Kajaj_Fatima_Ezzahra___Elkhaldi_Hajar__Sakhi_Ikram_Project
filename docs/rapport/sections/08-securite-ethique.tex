@@ -1,0 +1,54 @@
+\section{Sécurité, risques et éthique}\label{sec:secu}
+\redacteur{Sakhi Ikram}
+
+\consigne{Reprenez les risques déclarés en semaine 1 et dites ce que sont devenues les parades. Critère P6 de la grille.}
+
+Un agent qui peut relancer des jobs ou déclencher un rollback agit sur l'infrastructure : la sécurité a donc guidé la conception dès le départ. Le tableau~\ref{tab:risques} reprend les risques déclarés dans le cahier des charges de la semaine~1.
+
+\begin{table}[H]\centering
+\caption{Risques et parades}\label{tab:risques}
+\begin{tabularx}{\linewidth}{XXl}
+\toprule
+\textbf{Risque} & \textbf{Parade mise en place} & \textbf{Testée ?} \\
+\midrule
+Action automatique dangereuse & Politique explicite (fig.~\ref{fig:politique}), rollback toujours soumis à validation, \texttt{DRY\_RUN=true} par défaut, interrupteur \texttt{AUTO\_ACTIONS} & oui \\
+Fuite d'un secret dans un log ou le dépôt & Masquage par quatre motifs avant tout usage ; \texttt{.env} dans \texttt{.gitignore}, seul \texttt{.env.example} est versionné & oui \\
+Hallucination du LLM & Le LLM n'écrit qu'une explication ; catégorie, action et décision viennent des règles, du modèle et de la politique & oui (par construction) \\
+Modèle trop sûr de lui & Catégories sensibles réservées aux règles, seuils de 0,50, 0,70 et 0,85, preuves obligatoires sous 0,85 & oui \\
+Faux événement GitHub & Webhook à signature HMAC, désactivé sans secret configuré & oui \\
+Indisponibilité de GitHub ou du LLM & Mode \texttt{mock} ; LLM en mode dégradé ; erreur 502 \texttt{cicd\_unavailable} explicite & partiellement \\
+Accès à un fichier hors des logs (\emph{path traversal}) & L'identifiant de run est réduit à son nom de fichier (\texttt{Path(run\_id).name}) & oui \\
+Jeu d'évaluation biaisé & 671 échecs réels, découpage par projet, limites documentées & oui \\
+Délai trop court & Périmètre « M » d'abord ; fonctionnalités « C » repoussées & -- \\
+Conflits Git dans l'équipe & Une branche par fonctionnalité, fusion par pull request & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les parades marquées « oui » correspondent à des tests nommés : \texttt{test\_rollback\_requires\_then\_gets\_approval}, \texttt{test\_secrets\_are\_redacted}, \texttt{test\_secret\_never\_returned\_in\_evidence}, \texttt{test\_path\_traversal\_blocked}, \texttt{test\_model\_can\_never\_override\_a\_sensitive\_rule}, \texttt{test\_webhook\_rejects\_bad\_signature}. Le mode dégradé du LLM est vérifié indirectement (tous les tests tournent sans clé), mais l'échec d'un appel réel n'est pas simulé : c'est pourquoi nous indiquons « partiellement ».
+
+\subsection{Garde-fous sur les actions de l'agent}
+\begin{itemize}[nosep]
+\item \textbf{Liste blanche} : l'agent ne connaît que quatre actions (\texttt{none}, \texttt{rerun\_job}, \texttt{open\_pr}, \texttt{rollback}), imposées par le type \texttt{Literal} de Pydantic. Il n'exécute jamais de commande arbitraire.
+\item \textbf{Validation humaine} : obligatoire pour tout rollback, pour toute action dont la confiance est sous 0,70, et pour toutes les actions si \texttt{AUTO\_ACTIONS=false}. Un incident ne peut être approuvé qu'une fois (erreur 409 ensuite).
+\item \textbf{Relances plafonnées} : au-delà de \texttt{MAX\_RETRIES} relances d'un même run, un humain doit valider.
+\item \textbf{Abstention} : en cas de doute, la confiance est de 0 et aucune action n'est proposée.
+\item \textbf{Pas de fusion} : une pull request ouverte par l'agent doit être relue et fusionnée par un humain.
+\item \textbf{Journalisation} : chaque diagnostic, demande d'approbation, action automatique, approbation et rejet est écrit dans la table \texttt{audit} avec sa date, l'incident et l'acteur.
+\item \textbf{Simulation par défaut} : avec \texttt{DRY\_RUN=true}, \texttt{actions.execute} renvoie \texttt{simulated: true} sans appeler GitHub.
+\end{itemize}
+
+\subsection{Gestion des secrets et des données personnelles}
+Les secrets (jeton GitHub, clé Anthropic) ne sont lus que depuis les variables d'environnement, jamais depuis le code. Le jeton GitHub doit avoir les droits minimaux nécessaires (lecture des logs, relance, \emph{workflow\_dispatch}). L'agent ne modifie jamais un secret : un échec d'authentification produit la catégorie \texttt{auth\_error}, sans action, avec le conseil de renouveler le secret côté plateforme.
+
+Les logs CI/CD peuvent contenir des noms d'utilisateurs ou des chemins internes. Les secrets sont masqués, mais les logs ne sont pas anonymisés. Le modèle, lui, tourne entièrement en local : aucun log n'est envoyé à un service externe. Avant d'activer le LLM sur de vrais logs, il faut donc vérifier que l'envoi vers un service externe est accepté par l'organisation. C'est pour cette raison que le LLM est désactivé tant qu'aucune clé n'est fournie.
+
+\subsection{Limites et usages à éviter}
+\begin{itemize}[nosep]
+\item \textbf{L'API n'a pas d'authentification.} N'importe qui pouvant joindre le port 8000 peut approuver un rollback, et l'audit enregistre l'acteur sous le nom générique \texttt{human}. Seul CORS limite les appels depuis un navigateur (origine \texttt{localhost:5173}). L'outil ne doit donc pas être exposé sur un réseau partagé avant l'ajout d'une authentification.
+\item \textbf{Le modèle se trompe parfois.} Au-dessus du seuil d'action automatique, 11\,\% des diagnostics sont faux. Les actions automatiques doivent donc rester réversibles.
+\item \textbf{Le modèle est moins fiable sur certains échecs}, surtout le build et la configuration (section~\ref{sec:eval}). L'écran Modèle l'indique à l'utilisateur.
+\item \textbf{Les étiquettes n'ont pas encore été relues par un humain.} Une erreur systématique d'étiquetage se retrouverait dans le modèle et dans ses scores.
+\item Il ne faut pas désactiver \texttt{DRY\_RUN} sur un dépôt de production avant d'avoir vérifié l'agent sur ses propres logs.
+\item L'agent ne remplace pas la revue humaine : il propose un correctif, il ne garantit pas qu'il soit juste.
+\end{itemize}

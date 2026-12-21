@@ -1,4 +1,5 @@
-import React from "react";
+import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/jetbrains-mono";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./styles.css";
