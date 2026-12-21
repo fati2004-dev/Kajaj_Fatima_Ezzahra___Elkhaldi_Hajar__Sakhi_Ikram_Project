@@ -9,8 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import audit
+from . import audit, classifier
 from .agent import Agent, IncidentNotFound, InvalidState
+from .analyzer import redact
 from .cicd import CICDError, get_client
 from .config import get_settings
 from .schemas import AnalyzeRequest, Incident
@@ -27,7 +28,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     agent = Agent(get_client(settings), settings)
     app = FastAPI(title="Agent DevOps", version="0.1.0")
-    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                        allow_methods=["*"], allow_headers=["*"])
 
     @app.exception_handler(RequestValidationError)
@@ -50,11 +51,37 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "mode": settings.cicd_mode, "dry_run": settings.dry_run}
+        return {"status": "ok", "mode": settings.cicd_mode, "dry_run": settings.dry_run,
+                "auto_actions": settings.auto_actions,
+                "confidence_threshold": settings.confidence_threshold,
+                "max_retries": settings.max_retries,
+                "llm_enabled": bool(settings.anthropic_api_key),
+                "model_loaded": classifier.available()}
 
     @app.get("/runs")
     def runs() -> list[str]:
         return agent.client.list_runs()
+
+    @app.get("/runs/details")
+    def run_details() -> list[dict]:
+        """Runs avec leur provenance (vrai log public ou scénario simulé)."""
+        return agent.client.describe_runs()
+
+    @app.get("/model")
+    def model_card():
+        """Fiche du modèle : données d'entraînement et performances mesurées."""
+        return {"loaded": classifier.available(), "metrics": classifier.metrics()}
+
+    @app.get("/stats")
+    def stats():
+        return agent.stats()
+
+    @app.get("/runs/{run_id}/logs")
+    def run_logs(run_id: str, tail: int = 200):
+        """Aperçu du log (secrets masqués, dernières lignes seulement)."""
+        lines = redact(agent.client.get_logs(run_id)).splitlines()
+        tail = max(1, min(tail, 2000))
+        return {"run_id": run_id, "total_lines": len(lines), "lines": lines[-tail:]}
 
     @app.post("/analyze", response_model=Incident)
     def analyze_run(req: AnalyzeRequest):
@@ -68,10 +95,6 @@ def create_app() -> FastAPI:
     def incident(incident_id: str):
         return agent.get_incident(incident_id)
 
-    @app.get("/stats")
-    def stats():
-        return agent.stats()
-
     @app.post("/incidents/{incident_id}/approve", response_model=Incident)
     def approve(incident_id: str):
         return agent.approve(incident_id)
@@ -82,7 +105,7 @@ def create_app() -> FastAPI:
 
     @app.get("/audit")
     def audit_log(limit: int = 100):
-        return audit.list_events(min(limit, 500))
+        return audit.list_events(max(1, min(limit, 500)))
 
     @app.post("/webhook/github")
     async def github_webhook(request: Request):

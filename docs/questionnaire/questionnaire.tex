@@ -1,0 +1,418 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\IfFileExists{french.ldf}{\usepackage[french]{babel}}{\usepackage[english]{babel}}
+\usepackage[a4paper,margin=2cm,top=2.4cm,bottom=2.2cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{amssymb}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{needspace}
+\newcolumntype{L}[1]{>{\bfseries\raggedright\arraybackslash}p{#1}}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\usepackage{xurl}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+
+\definecolor{navy}{HTML}{1F3864}
+\definecolor{lightnavy}{HTML}{E8EDF6}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.25}
+
+% ---------- En-tete et pied de page ----------
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{navy}{Questionnaire de fin de module}}
+\rhead{\small\textcolor{navy}{Développement et déploiement d'applications intelligentes}}
+\cfoot{\small Page \thepage\ sur \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------- Titres de section ----------
+\newcommand{\partie}[2]{%
+  \Needspace{5cm}
+  \vspace{8pt}
+  \begin{tcolorbox}[colback=navy,colframe=navy,coltext=white,arc=2pt,boxrule=0pt,
+      left=6pt,right=6pt,top=3pt,bottom=3pt,before skip=6pt,after skip=6pt]
+    \textbf{\large Partie #1 : #2}
+  \end{tcolorbox}%
+}
+
+% ---------- Zone de reponse : titre, consigne, hauteur ----------
+% \zone{Titre}{Consigne}{Hauteur}
+\newcommand{\zone}[3]{%
+  \begin{tcolorbox}[enhanced,colback=white,colframe=navy!70,boxrule=0.6pt,arc=2pt,
+      title={\textbf{#1}\hfill{\footnotesize\itshape #2}},
+      fonttitle=\small,coltitle=navy,colbacktitle=lightnavy,
+      height=#3,valign=top,nobeforeafter,before skip=4pt,after skip=8pt]
+  \end{tcolorbox}\par
+}
+
+% ---------- Champ sur une ligne ----------
+\newcommand{\champ}[2]{\noindent\textbf{#1} : #2\par\vspace{2pt}}
+\newcommand{\acompleter}[1]{\textcolor{red}{\textbf{[#1]}}}
+\newcommand{\coche}{$\boxtimes$\,}
+\newtcolorbox{reponse}[2]{enhanced,breakable,colback=white,colframe=navy!70,boxrule=0.6pt,arc=2pt,
+  title={\textbf{#1}\hfill{\footnotesize\itshape #2}},fonttitle=\small,coltitle=navy,colbacktitle=lightnavy,
+  fontupper=\small,before skip=4pt,after skip=8pt}
+\setlist[itemize]{leftmargin=14pt,itemsep=1pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=16pt,itemsep=1pt,topsep=2pt}
+
+% ---------- Cases a cocher ----------
+\newcommand{\case}{$\square$\,}
+
+\begin{document}
+
+% =====================================================
+%                    PAGE DE TITRE
+% =====================================================
+\begin{center}
+  {\Large\bfseries\color{navy} Questionnaire de fin de module}\\[4pt]
+  {\large Développement et déploiement d'applications intelligentes}\\[2pt]
+  {\normalsize Projet de fin de module}
+\end{center}
+
+\vspace{2pt}
+\begin{tcolorbox}[colback=lightnavy,colframe=navy!50,boxrule=0.4pt,arc=2pt,left=6pt,right=6pt]
+\textbf{Consignes de remplissage}
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt]
+  \item Un seul questionnaire par groupe, à remettre avant votre créneau de présentation (15 minutes).
+  \item Répondez de façon précise et concise. Les informations doivent être cohérentes avec votre dépôt GitHub, votre rapport et votre présentation.
+  \item Pour les parties «~recopier~», reprenez le texte tel qu'il figure dans votre rapport, sans le reformuler.
+  \item Tous les liens doivent être \textbf{publics} (accès «~Toute personne disposant du lien~») et testés en navigation privée avant la remise.
+\end{itemize}
+\end{tcolorbox}
+
+\partie{0}{Identification du projet}
+
+\champ{Titre du projet}{Agent DevOps : diagnostic et réparation encadrée des échecs CI/CD}
+\champ{Nom du groupe}{Équipe Agent DevOps}
+\champ{Membre 1 (nom, prénom)}{Kajaj Fatima Ezzahra}
+\champ{Membre 2 (nom, prénom)}{El Khaldi Hajar}
+\champ{Membre 3 (nom, prénom)}{Sakhi Ikram}
+\champ{Membre 4 (nom, prénom)}{sans objet (trinôme)}
+\champ{Encadrant(e)}{Pr. Abderrahim Larhlimi}
+\champ{Date de remise}{21/12/2026}
+\champ{Créneau de présentation (date et heure)}{\acompleter{date et heure à confirmer}}
+
+\vspace{4pt}
+\textbf{Domaine d'application} (cocher) :\quad
+\case Vision par ordinateur \quad
+\coche Traitement du langage naturel \quad
+\case Données tabulaires \quad
+\case Séries temporelles \quad
+\case Audio / parole \quad
+\coche IA générative / agents \quad
+\coche Autre : DevOps, analyse de logs CI/CD
+
+% =====================================================
+\partie{1}{Cahier des charges}
+
+\textit{Recopiez le cahier des charges tel que défini au début du projet. Indiquez ensuite les écarts éventuels.}
+
+\begin{reponse}{1.1 Cahier des charges (à recopier)}{objectifs, fonctionnalités attendues, contraintes, livrables}
+\textbf{Objectif.} Construire un agent qui lit les logs d'un pipeline en échec, identifie la cause avec ses preuves, propose un correctif et n'agit que lorsque des règles de sécurité explicites l'autorisent, chaque décision étant tracée.
+
+\textbf{Objectifs mesurables.} O1 Identifier correctement la cause d'un échec (catégorie et étape) : exactitude de catégorie $\geq$ 85\,\% sur le jeu d'évaluation. O2 Recommander l'action adaptée (relance, PR, rollback, aucune) : exactitude d'action $\geq$ 85\,\%. O3 Ne jamais exécuter d'action sensible sans validation humaine : 0 rollback exécuté sans approbation (testé). O4 Garantir la traçabilité complète : 100\,\% des décisions et actions présentes dans le journal d'audit. O5 S'abstenir en cas de doute plutôt que de se tromper : un log inconnu produit une abstention et une escalade. O6 Livrer un dépôt reproductible et documenté : installation et lancement réussis sur un clone neuf.
+
+\textbf{Fonctionnalités attendues.}
+\begin{itemize}
+\item F1 Récupérer les logs d'un run (identifiant ou texte collé)
+\item F2 Masquer les secrets avant stockage, affichage ou envoi au LLM
+\item F3 Classer l'échec (9 catégories), avec étape, confiance et preuves
+\item F4 Proposer un correctif et recommander une action
+\item F5 Politique de sécurité et validation humaine des actions sensibles
+\item F6 Abstention et escalade si aucun signal fiable
+\item F7 Journal d'audit SQLite de chaque décision et action
+\item F8 API REST et interface web (analyser, approuver, rejeter)
+\item F9 Explication en langage naturel par un LLM, mode dégradé
+\item F10 Ouverture réelle d'une pull request sur GitHub
+\end{itemize}
+\textbf{Contraintes.} Exclus : fusion automatique de code dans la branche principale ; gestion ou modification des secrets ; prise en charge de tous les fournisseurs CI/CD ; correction automatique de bugs fonctionnels complexes. Mode simulation \texttt{DRY\_RUN} activé par défaut ; versions figées dans \texttt{requirements.txt} ; une panne du LLM ou du fournisseur CI/CD ne doit pas faire tomber l'agent.
+
+\textbf{Livrables.} Dépôt GitHub complet (code, tests, intégration continue, historique) ; README ; documentation (architecture, évaluation, \texttt{CHANGELOG.md}, fiches de suivi) ; compte rendu et support de soutenance ; version finale étiquetée \texttt{v1.0.0}.
+\end{reponse}
+
+\begin{reponse}{1.2 Écarts avec la version finale}{fonctionnalités ajoutées, modifiées ou abandonnées, et pourquoi}
+\begin{itemize}
+\item \textbf{Ajouté : modèle entraîné sur de vrais logs.} Le cahier des charges l'écartait, faute de données. Deux jeux publics ont levé cet obstacle, et les règles seules ne reconnaissaient qu'un échec réel sur trois.
+\item \textbf{Ajouté : interface refaite} en quatre écrans, en langage simple pour une première utilisation.
+\item \textbf{Ajouté : incidents conservés} après redémarrage (SQLite) et statistiques.
+\item \textbf{Modifié : surveillance.} Un webhook GitHub signé remplace l'interrogation périodique ; testé avec des événements simulés, pas encore sur un vrai dépôt.
+\item \textbf{Non réalisé : pull request réelle (F10, priorité C).} La méthode \texttt{open\_pr} renvoie une erreur 501. Un correctif fiable demande de modifier le dépôt cible ; l'action est simulée et tracée comme telle.
+\item \textbf{Non réalisé : conteneur Docker (option)}, faute de temps.
+\end{itemize}
+\end{reponse}
+
+% =====================================================
+\partie{2}{Problématique}
+
+\begin{reponse}{2.1 Problématique (à recopier)}{formulée sous forme de question}
+\textbf{Comment réduire le temps de diagnostic et de reprise après un échec CI/CD, sans compromettre la sécurité de l'infrastructure par des actions automatiques non maîtrisées ?}
+\end{reponse}
+
+\begin{reponse}{2.2 Justification et intérêt}{à qui s'adresse la solution ? quel problème concret résout-elle ?}
+La solution s'adresse au \textbf{développeur}, qui veut comprendre vite pourquoi son build échoue ; à l'\textbf{ingénieur DevOps}, qui veut réduire le temps de reprise et garder la main sur les actions sensibles ; au \textbf{responsable sécurité}, qui veut vérifier que l'agent reste dans ses droits et que tout est tracé.
+
+Problème concret : quand un pipeline échoue, le message utile est noyé dans des centaines de lignes de log, et les mêmes erreurs reviennent. L'agent trouve la cause et ses preuves en moins d'un dixième de seconde, propose la correction, relance ce qui est sans danger et laisse toujours un humain décider d'un rollback.
+\end{reponse}
+
+% =====================================================
+\partie{3}{Schéma synoptique}
+
+\textit{Insérez le schéma synoptique global de votre solution (dessin à la main, image insérée ou figure \LaTeX/TikZ). Il doit faire apparaître le trajet de la donnée, de la source jusqu'à l'utilisateur final.}
+
+\begin{reponse}{3.1 Schéma synoptique}{blocs, flèches orientées et nom des technologies}
+\centering\includegraphics[width=\linewidth]{synoptique.pdf}
+
+\footnotesize Trajet de la donnée : log du pipeline $\rightarrow$ prétraitement $\rightarrow$ analyse hybride $\rightarrow$ explication (option) $\rightarrow$ décision de sécurité $\rightarrow$ action ou attente d'approbation $\rightarrow$ API $\rightarrow$ interface $\rightarrow$ utilisateur.
+\end{reponse}
+
+\textbf{3.2 Contenu du schéma} (cocher ce qui est représenté) :\\
+\coche Source(s) de données \quad
+\coche Prétraitement / nettoyage \quad
+\coche Entraînement du modèle \quad
+\coche Évaluation \quad
+\coche Modèle déployé \quad
+\coche API / back-end \quad
+\coche Interface utilisateur \quad
+\case Environnement de déploiement (conteneur, cloud, etc.)
+
+\vspace{6pt}
+\textbf{3.3 Légende des blocs}
+
+\begin{tabularx}{\linewidth}{|>{\centering\arraybackslash}p{0.9cm}|X|X|X|}
+\hline
+\rowcolor{lightnavy}
+\textbf{N°} & \textbf{Nom du bloc} & \textbf{Rôle} & \textbf{Technologie / outil} \\ \hline
+1 & Source des logs & Fournir le log d'un run en échec & API GitHub Actions, webhook ou 15 exemples (mode \texttt{mock}) \\ \hline
+2 & Collecte et prétraitement & Masquer les secrets, extraire l'étape en échec et ses lignes utiles & Python, \texttt{cicd.py}, \texttt{log\_signal.py}, regex \\ \hline
+3 & Analyse (modèle) & Classer l'échec, montrer les preuves, proposer un correctif, s'abstenir en cas de doute & 9 règles + TF-IDF et régression logistique (scikit-learn) ; LLM Claude optionnel \\ \hline
+4 & Politique et actions & Décider : automatique, humain ou rien ; exécuter ou simuler ; tracer & \texttt{policy.py}, \texttt{actions.py}, \texttt{DRY\_RUN}, SQLite \\ \hline
+5 & API / back-end & Exposer analyse, incidents, décisions, modèle et audit & FastAPI, Pydantic, Uvicorn \\ \hline
+6 & Interface utilisateur & Analyser un log, approuver ou refuser, voir les scores du modèle et le journal & React 18, Vite 5 \\ \hline
+\end{tabularx}
+
+% =====================================================
+\partie{4}{Description du jeu de données (dataset)}
+
+\begin{tabularx}{\linewidth}{|L{5.2cm}|X|}
+\hline
+Nom du dataset & Échecs CI/CD réels de l'Agent DevOps : sélection et réétiquetage de LogChunks et CI-REPAIR-BENCH \\ \hline
+Source (URL ou producteur) & LogChunks (MSR 2020) : \url{https://zenodo.org/records/3632351} ; CI-REPAIR-BENCH : \url{https://huggingface.co/datasets/ci-benchmark-user/ci-repair-bench} \\ \hline
+Licence et droits d'usage & LogChunks : CC-BY 4.0. CI-REPAIR-BENCH : licence non précisée ; ses textes ne sont pas redistribués, un script les télécharge \\ \hline
+Type de données & Texte (logs de pipelines Travis CI et GitHub Actions) \\ \hline
+Nombre d'échantillons & \textbf{671 échecs distincts} de 176 projets (1\,986 extraits étiquetés). En plus : 19 cas de non-régression et 12 logs complémentaires \\ \hline
+Nombre de variables (features) & 1 entrée : le texte du log, converti en 82\,014 variables TF-IDF \\ \hline
+Variable cible et classes & Catégorie apprise : \texttt{test\_failure} (282), \texttt{lint\_error} (209), \texttt{build\_error} (62), \texttt{timeout\_network} (47), \texttt{missing\_dependency} (45), \texttt{config\_error} (26). Par règles seules : \texttt{auth\_error}, \texttt{out\_of\_memory}, \texttt{deploy\_failure}. Sinon : \texttt{unknown} (abstention) \\ \hline
+Répartition entraînement / validation / test & Validation croisée à 5 plis (environ 80\,\% / 20\,\%), groupée par projet : un projet n'est jamais des deux côtés. Pas de jeu de test séparé pour régler les seuils \\ \hline
+Taille sur disque & Étiquettes : 141 Ko ; corpus préparé : 444 Ko compressé ; modèle : 3,5 Mo \\ \hline
+Données personnelles ou sensibles ? & \case Non \quad \coche Oui, précisez : les logs publics peuvent citer des noms d'utilisateurs ; les secrets sont masqués \\ \hline
+\end{tabularx}
+
+\vspace{6pt}
+\begin{reponse}{4.1 Description du contenu}{nature des données, période, unités, exemple d'un échantillon}
+Logs complets d'échecs réels, dans de nombreux langages (Java, Ruby, Python, Rust, PHP\ldots). Chaque ligne d'\texttt{annotations.csv} contient une clé, le dépôt, l'identifiant de l'échec, la catégorie et un indicateur d'échec distinct.
+
+\textbf{Exemple} (projet \texttt{jekyll/jekyll}, catégorie \texttt{lint\_error}) : « \texttt{lib/jekyll/filters.rb:374:31: C: Performance/RegexpMatch} [\ldots] \texttt{129 files inspected, 3 offenses detected} ».
+\end{reponse}
+
+\begin{reponse}{4.2 Prétraitement appliqué}{nettoyage, valeurs manquantes, normalisation, augmentation, encodage}
+\begin{enumerate}
+\item \textbf{Validation} : un log vide est refusé (erreur 422).
+\item \textbf{Masquage des secrets} : jetons GitHub, clés AWS, clés \texttt{sk-}, mots de passe.
+\item \textbf{Nettoyage} : horodatages, couleurs et marqueurs de CI retirés.
+\item \textbf{Extraction} de l'étape en échec : en-tête, lignes d'erreur et fin.
+\item \textbf{Normalisation} : URL, chemins, empreintes et nombres remplacés par des mots neutres.
+\item \textbf{Augmentation} : chaque échec est aussi présenté sous forme d'extrait court.
+\item \textbf{Encodage} : TF-IDF sur les mots, paires de mots et fragments de 3 à 5 lettres.
+\end{enumerate}
+\end{reponse}
+
+\begin{reponse}{4.3 Qualité, biais et limites du dataset}{déséquilibre des classes, représentativité, erreurs d'étiquetage}
+\begin{itemize}
+\item \textbf{Étiquetage} : réalisé avec l'aide d'une IA à la lecture des logs. Il doit être relu par l'équipe ; une erreur systématique se retrouverait dans les scores.
+\item \textbf{Déséquilibre} : tests et lint font 73\,\% des échecs, la configuration 4\,\% seulement.
+\item \textbf{Représentativité} : projets publics uniquement ; presque aucun échec d'authentification, de mémoire ou de déploiement.
+\item \textbf{Seuils} réglés sur les mêmes plis que la mesure : scores légèrement optimistes.
+\end{itemize}
+\end{reponse}
+
+% =====================================================
+\partie{5}{Ce que réalise l'application}
+
+\begin{reponse}{5.1 Résumé de l'application}{8 à 10 lignes : entrée, traitement, sortie, utilisateur visé}
+\textbf{Entrée} : un log collé, un fichier, un exemple ou un run GitHub Actions, et l'environnement visé (dev, staging, production). \textbf{Traitement} : l'agent masque les secrets, extrait l'étape en échec, puis combine neuf règles et un modèle entraîné sur 671 échecs réels pour trouver la catégorie, une confiance et des lignes de preuve. Un LLM peut, en option, ajouter une explication. Une politique de sécurité décide ensuite : action automatique (relance, pull request), validation humaine obligatoire (rollback, confiance $<$ 0,70) ou aucune action (abstention en cas de doute). \textbf{Sortie} : la cause en langage simple, le correctif proposé, l'action exécutée ou simulée, et une ligne dans le journal. \textbf{Utilisateurs visés} : développeurs et ingénieurs DevOps, qui approuvent ou refusent les actions sensibles depuis l'interface web.
+\end{reponse}
+
+\textbf{5.2 Fiche technique}
+
+\begin{tabularx}{\linewidth}{|L{5.2cm}|X|}
+\hline
+Modèle(s) utilisé(s) & TF-IDF + régression logistique, combinés à 9 règles et à une abstention ; comparés à un SVM linéaire et à Naive Bayes. LLM Claude optionnel, pour l'explication uniquement \\ \hline
+Bibliothèques et frameworks & scikit-learn 1.10, FastAPI 0.115.6, Pydantic 2.10.3, Uvicorn, httpx, SQLite ; React 18.3.1, Vite 5.4.11 ; pytest, Ruff \\ \hline
+Langage(s) de programmation & Python (backend, modèle), JavaScript / JSX (interface) \\ \hline
+Métrique(s) d'évaluation & Couverture (part des échecs avec réponse), exactitude des réponses, exactitude globale, précision, rappel et F1 par catégorie, rollbacks sans approbation, couverture des tests \\ \hline
+Résultats obtenus (valeurs chiffrées) & \textbf{671 échecs réels, projets jamais vus} : répond à 80,0\,\% (33\,\% avec les règles seules) ; 86,4\,\% de réponses justes ; 69,2\,\% sur l'ensemble ; macro-F1 0,69. \textbf{19 cas écrits par l'équipe} : 100\,\% (non-régression). 12 logs complémentaires : 6 justes, 6 abstentions, 0 erreur. 50 tests réussis, couverture 90\,\%. Diagnostic en 40 à 90 ms \\ \hline
+Mode de déploiement & Local : API Uvicorn (port 8000) + interface Vite (port 5173), environnement virtuel Python ; pas de conteneur ; CI GitHub Actions \\ \hline
+Environnement requis (OS, RAM, GPU) & Linux, macOS ou Windows ; Python 3.11 à 3.13 ; Node 18 ou plus ; pas de GPU ; aucun compte requis en mode \texttt{mock} \\ \hline
+\end{tabularx}
+
+\vspace{6pt}
+\begin{reponse}{5.3 Fonctionnalités démontrables}{liste de ce qui sera montré pendant la présentation}
+\begin{enumerate}
+\item « Dépendance manquante » : cause, correctif « ajouter pandas », PR simulée automatiquement.
+\item Vrai échec du projet \texttt{jekyll/jekyll} : lint reconnu à 69\,\%, donc validation demandée.
+\item « Déploiement en échec » en production : rollback en attente, puis \textbf{Approuver} (avec confirmation) ou \textbf{Refuser}.
+\item « Erreur inconnue » : abstention.
+\item « Jeton expiré » : jeton masqué, aucune action sur les secrets.
+\item Écran Modèle (scores et faiblesses), puis Journal ; \texttt{pytest -q} (50 tests) et \texttt{python scripts/evaluate.py}.
+\end{enumerate}
+\end{reponse}
+
+% =====================================================
+\partie{6}{Liens à remettre}
+
+\textit{Chaque lien doit être complet (commençant par \texttt{https://}) et accessible sans connexion.}
+
+\begin{tabularx}{\linewidth}{|L{4.4cm}|X|}
+\hline
+Lien du dépôt GitHub & \url{https://github.com/fati2004-dev/Kajaj_Fatima_Ezzahra___Elkhaldi_Hajar__Sakhi_Ikram_Project} \\ \hline
+Branche ou tag à évaluer & Branche \texttt{main}, tag \texttt{v1.0.0} \\ \hline
+\end{tabularx}
+
+\vspace{6pt}
+\textbf{Autres liens} (à reporter aussi dans le planning de présentation) :
+
+\begin{tabularx}{\linewidth}{|L{4.4cm}|X|}
+\hline
+Lien Drive des exécutables & Sans objet : application lancée depuis le code source (voir le README) \\ \hline
+Lien d'installation de l'application & \url{https://github.com/fati2004-dev/Kajaj_Fatima_Ezzahra___Elkhaldi_Hajar__Sakhi_Ikram_Project\#installation} \\ \hline
+Lien du rapport & \url{https://drive.google.com/file/d/1nzCOIrjiNxIwS37XrWygY3-ne3QNS6jh/view?usp=sharing} \\ \hline
+Lien de la présentation & \url{https://drive.google.com/file/d/1MzMEFwFLMb-rt3FBkzPJNBCC4s_Q73XF/view?usp=sharing} \\ \hline
+\end{tabularx}
+
+\vspace{6pt}
+\textbf{Liste de vérification avant remise} :
+\begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=2pt,label=$\square$]
+  \item Tous les liens s'ouvrent en navigation privée, sans demande d'autorisation.
+  \item[$\boxtimes$] Le dépôt GitHub contient un \texttt{README} avec les étapes d'installation et d'exécution.
+  \item[$\boxtimes$] Le dépôt GitHub contient le code source, le fichier des dépendances et la description du dataset (ou le lien pour l'obtenir).
+  \item Les vidéos sont lisibles, avec un son audible, et montrent l'application en fonctionnement.
+  \item Le dossier de démonstration permet de lancer l'application sans modifier le code.
+\end{itemize}
+
+% =====================================================
+\partie{7}{Bilan de l'expérience}
+
+\textbf{7.1 Atteinte des objectifs}
+
+\begin{tabularx}{\linewidth}{|X|c|c|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Objectif ou fonctionnalité du cahier des charges} & \textbf{Atteint} & \textbf{Partiel} & \textbf{Non atteint} \\ \hline
+O1 Exactitude de catégorie $\geq$ 85\,\% (100\,\% sur nos 19 cas ; sur 671 échecs réels : 86\,\% quand l'agent répond, 69\,\% au total) & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+O2 Exactitude d'action $\geq$ 85\,\% (100\,\% sur nos 19 cas) & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+O3 Aucun rollback sans validation humaine (testé) & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+O4 100\,\% des décisions et actions dans l'audit & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+O5 Abstention et escalade sur un log inconnu & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+O6 Dépôt reproductible (tests réussis dans un environnement neuf) & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+F8 API et interface web (quatre écrans, incidents conservés) & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Ajout : modèle entraîné sur de vrais échecs et comparé à deux autres & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+F10 Ouverture réelle d'une pull request sur GitHub & $\square$ & $\square$ & $\boxtimes$ \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\textbf{7.2 Répartition du travail}
+
+\begin{tabularx}{\linewidth}{|p{4.5cm}|X|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Membre} & \textbf{Tâches réalisées} & \textbf{Part (\%)} \\ \hline
+Kajaj Fatima Ezzahra & Création du dépôt, cahier des charges et fiche de la semaine 1, backend initial (agent, analyseur, politique, API), CI & 34 \\ \hline
+El Khaldi Hajar & Stockage SQLite des incidents et ses 7 tests, base de l'interface, guide débutant, revue et fusion des PR \#2 et \#3 & 33 \\ \hline
+Sakhi Ikram & Évaluation (jeu de 19 cas, jeu complémentaire), analyse de sécurité et des risques, documentation, support de soutenance & 33 \\ \hline
+\multicolumn{3}{|p{0.95\linewidth}|}{Données réelles, modèle et nouvelle interface : développés avec l'assistance de Claude Code (voir 8.1). Relecture : \acompleter{qui a relu quoi}} \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\begin{reponse}{7.3 Difficultés rencontrées et solutions}{techniques, organisationnelles, données}
+\begin{itemize}
+\item \textbf{Données} : beaucoup de jeux publics sont synthétiques ou ne donnent pas la cause de l'échec. Solution : vérifier le contenu de chaque jeu, en retenir deux et les réétiqueter.
+\item \textbf{Technique} : un vrai log est long et l'erreur n'est pas toujours à la fin. Solution : une étape d'extraction, partagée par l'entraînement et l'application.
+\item \textbf{Technique} : la première fusion des règles et du modèle faisait échouer cinq tests. Solution : corriger les règles trop larges et exiger 85\,\% de certitude pour contredire une règle.
+\item \textbf{Technique} : tester sans compte GitHub ni clé LLM. Solution : un \texttt{MockClient} ; tests et démonstration tournent hors ligne.
+\item \textbf{Organisation} : deux versions de l'interface ont évolué en parallèle. Solution : réunir les fonctions des deux dans une seule version.
+\end{itemize}
+\end{reponse}
+
+\begin{reponse}{7.4 Ce qui a bien fonctionné}{choix techniques, méthode de travail, outils}
+Associer des règles précises et un modèle qui généralise, avec le droit de s'abstenir. Séparer les données par projet, pour obtenir des scores crédibles. Le mode \texttt{mock} et \texttt{DRY\_RUN} : démonstration complète, sans risque ni compte. La CI, qui lance lint, tests, évaluation et compilation de l'interface. Le travail par branches et pull requests.
+\end{reponse}
+
+\begin{reponse}{7.5 Compétences acquises}{techniques et transversales}
+\textbf{Techniques} : préparation et étiquetage de données textuelles, TF-IDF et classification avec scikit-learn, validation croisée par groupe, conception d'un agent à outils, API REST avec FastAPI, SQLite, React, tests pytest, CI GitHub Actions, gestion des secrets. \textbf{Transversales} : rédaction d'un cahier des charges, travail en équipe avec Git, analyse honnête des erreurs, présentation orale.
+\end{reponse}
+
+\begin{reponse}{7.6 Limites de la solution et pistes d'amélioration}{ce que vous feriez avec plus de temps}
+\begin{itemize}
+\item Étiquettes posées avec l'aide d'une IA : relire un échantillon et mesurer l'accord entre relecteurs.
+\item Rappel faible sur la configuration (35\,\%) et le build (40\,\%) : ajouter des exemples.
+\item Authentification, mémoire et déploiement non mesurés sur de vrais logs : en collecter.
+\item API sans authentification : protéger les routes d'approbation et enregistrer le vrai nom de l'approbateur.
+\item Ouvrir de vraies pull requests, tester le webhook sur un vrai dépôt, puis prendre en charge GitLab CI et Jenkins.
+\end{itemize}
+\end{reponse}
+
+\begin{reponse}{7.7 Ce que vous feriez différemment}{si vous recommenciez le projet}
+Chercher de vrais logs dès la semaine 1 : nos règles semblaient parfaites sur nos propres exemples, mais ne répondaient qu'à un tiers des échecs réels. Mettre de côté un jeu de test final, jamais utilisé pour régler les seuils. Fusionner les branches plus souvent, et répartir les commits dès le début pour que l'historique Git reflète le travail de chacune.
+\end{reponse}
+
+\Needspace{5cm}
+\textbf{7.8 Auto-évaluation} (entourer ou cocher, de 1 = très faible à 5 = excellent) :
+
+\begin{tabularx}{\linewidth}{|X|c|c|c|c|c|}
+\hline
+\rowcolor{lightnavy}
+\textbf{Critère} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} \\ \hline
+Qualité technique du projet & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Qualité des données et de l'évaluation & $\square$ & $\square$ & $\boxtimes$ & $\square$ & $\square$ \\ \hline
+Travail d'équipe & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Respect des délais & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+Satisfaction globale & $\square$ & $\square$ & $\square$ & $\boxtimes$ & $\square$ \\ \hline
+\end{tabularx}
+
+\vspace{8pt}
+\begin{reponse}{7.9 Commentaires libres}{sur le module, le projet ou l'encadrement}
+Le projet nous a permis de relier IA et exploitation sur un cas concret. Le cadrage en semaines, avec des critères de réussite mesurables fixés dès le départ, nous a aidées à rester réalistes sur le périmètre.
+\end{reponse}
+
+% =====================================================
+\partie{8}{Déclaration}
+
+\textbf{Sources et outils d'IA générative utilisés} (le cas échéant, préciser pour quelles tâches) :
+
+\begin{reponse}{8.1 Déclaration d'usage}{outils, tâches concernées, vérification effectuée}
+\textbf{Claude Code (Anthropic)} : écriture du code de la préparation des données, de l'étiquetage, du modèle, de corrections du backend et de la nouvelle interface. Vérification : 50 tests automatisés, évaluation sur des projets jamais vus, essai de l'interface dans un navigateur. Relecture du code et des étiquettes : \acompleter{par l'équipe, à confirmer}.
+
+\textbf{Claude (Anthropic)} : rédaction et mise à jour du rapport, des figures, du support de soutenance et de ce questionnaire. Chiffres recalculés avec \texttt{pytest}, \texttt{pytest-cov}, \texttt{evaluate.py} et \texttt{train\_model.py}. Relecture des textes : \acompleter{par l'équipe, à confirmer}.
+
+\textbf{Claude (API, dans le produit)} : explication facultative des diagnostics ; il ne prend aucune décision.
+
+\textbf{Autres outils d'IA} : \acompleter{à préciser, ou « aucun »}. \textbf{Sources} : LogChunks, CI-REPAIR-BENCH, documentation de scikit-learn, GitHub Actions, FastAPI, Pydantic, React, Vite, pytest et de l'API Anthropic.
+\end{reponse}
+
+\case Nous certifions que les informations de ce questionnaire sont exactes et que le travail présenté est celui de notre groupe.
+
+\vspace{14pt}
+\begin{tabularx}{\linewidth}{XXX}
+\textbf{Date :} \dotfill & \textbf{Nom du représentant :} \dotfill & \textbf{Signature :} \dotfill \\
+\end{tabularx}
+
+\end{document}

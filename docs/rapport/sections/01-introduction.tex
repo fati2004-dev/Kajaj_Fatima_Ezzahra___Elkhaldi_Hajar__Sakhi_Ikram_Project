@@ -1,0 +1,24 @@
+\section{Introduction}
+\redacteur{Kajaj Fatima Ezzahra}
+
+\consigne{1 page environ. Reprenez et améliorez le livrable 1 du dossier de lancement (sections 1.1 à 1.3). Terminez par l'annonce du plan.}
+
+\subsection{Contexte et problème}
+Dans un projet logiciel moderne, chaque modification du code passe automatiquement par une chaîne d'intégration et de livraison continues (CI/CD) : installation des dépendances, tests, contrôle de qualité (lint), construction (build), puis déploiement \citep{humble2010}. Sur GitHub, cette chaîne est décrite par des \emph{workflows} GitHub Actions \citep{githubactions}.
+
+\insererfigure{chaine.pdf}{0.95}{Chaîne CI/CD typique : un échec à n'importe quelle étape bloque la livraison}{fig:chaine}
+
+Lorsqu'une étape échoue, le message utile se trouve souvent noyé dans des centaines de lignes de log (400 à 900 dans les vrais logs de notre démonstration). L'ingénieur doit retrouver l'étape fautive, comprendre la cause, puis corriger ou relancer. Ce travail est répétitif : les mêmes erreurs reviennent (dépendance absente, réseau instable, variable d'environnement oubliée). L'automatiser est tentant, mais une action automatique mal maîtrisée, comme un rollback en production au mauvais moment, peut aggraver la panne.
+
+Notre problématique est donc la suivante : \textbf{comment réduire le temps de diagnostic et de reprise après un échec CI/CD, sans compromettre la sécurité de l'infrastructure par des actions automatiques non maîtrisées ?}
+
+\subsection{Objectif}
+Construire un agent qui lit les logs d'un pipeline en échec, identifie la cause avec ses preuves, propose un correctif et n'agit que lorsque des règles de sécurité explicites l'autorisent, chaque décision étant tracée.
+
+\subsection{Utilisateurs cibles et scénario d'usage}
+Trois profils sont visés. Le \emph{développeur} veut comprendre vite pourquoi son build échoue. L'\emph{ingénieur DevOps} veut réduire le temps de reprise et garder la main sur les actions sensibles. Le \emph{responsable sécurité} veut vérifier que l'agent reste dans ses droits et que tout est tracé.
+
+Scénario type : un déploiement en production échoue avec un \emph{CrashLoopBackOff}. L'ingénieur choisit le run dans l'interface et lance l'analyse. L'agent classe l'échec en \texttt{deploy\_failure} (confiance 0,92), affiche les trois lignes de preuve et recommande un rollback. Comme le rollback est sensible, l'incident passe en attente ; l'ingénieur clique sur « Approuver » ou « Refuser », et sa décision est inscrite au journal d'audit.
+
+\subsection{Plan du rapport}
+La section~\ref{sec:cdc} présente le cahier des charges et les écarts avec la semaine~1. La section~\ref{sec:donnees} décrit les logs réels utilisés, leur étiquetage et le découpage. Les sections~\ref{sec:archi} et~\ref{sec:impl} détaillent l'architecture puis l'implémentation. La section~\ref{sec:qualite} porte sur les tests et l'intégration continue, la section~\ref{sec:eval} sur l'évaluation, la section~\ref{sec:secu} sur la sécurité et les risques, et la section~\ref{sec:gestion} sur la gestion de projet. Nous concluons en section~\ref{sec:conclusion}.

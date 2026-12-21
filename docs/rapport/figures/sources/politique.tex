@@ -1,0 +1,18 @@
+\documentclass[border=6pt]{standalone}\input{common}
+\tikzset{q/.style={draw=navy,fill=light,thick,rounded corners=2pt,align=center,font=\sffamily\small,minimum width=5.2cm,minimum height=0.85cm},
+ o/.style={box=#1,font=\sffamily\scriptsize,minimum height=0.85cm,text width=3.5cm}}
+\begin{document}\begin{tikzpicture}[node distance=0.5cm]
+\node[q] (q1) {action = \ttfamily none\rmfamily\ ?};
+\node[q,below=of q1] (q2) {action = \ttfamily rollback\rmfamily\ ?};
+\node[q,below=of q2] (q3) {confiance $<$ seuil (0{,}70) ?};
+\node[q,below=of q3] (q4) {relance et essais $\geq$ \ttfamily MAX\_RETRIES\rmfamily\ ?};
+\node[q,below=of q4] (q5) {\ttfamily AUTO\_ACTIONS=false\rmfamily\ ?};
+\node[o=teal,below=of q5,text width=4cm] (ok) {\textbf{Automatique autorisé}\\(risque faible ou moyen)};
+\node[o=grey,right=1.2cm of q1] (r1) {Aucune action (risque \emph{none})};
+\node[o=red2,right=1.2cm of q2] (r2) {Validation humaine \textbf{toujours}};
+\node[o=orange,right=1.2cm of q3] (r3) {Validation humaine};
+\node[o=orange,right=1.2cm of q4] (r4) {Validation humaine};
+\node[o=orange,right=1.2cm of q5] (r5) {Validation humaine};
+\foreach \a/\b in {q1/q2,q2/q3,q3/q4,q4/q5,q5/ok}\draw[arr] (\a)--node[lab,right]{non}(\b);
+\foreach \a/\b in {q1/r1,q2/r2,q3/r3,q4/r4,q5/r5}\draw[arr] (\a)--node[lab,above]{oui}(\b);
+\end{tikzpicture}\end{document}

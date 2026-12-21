@@ -1,0 +1,111 @@
+\section{Implémentation}\label{sec:impl}
+\redacteur{Kajaj Fatima Ezzahra}
+
+\consigne{Ne recopiez pas votre code : le dépôt est là pour ça. Montrez l'organisation du code, les points d'entrée de l'API et deux ou trois extraits courts (moins de 20 lignes) qui éclairent un choix important. Les prompts complets vont en annexe.}
+
+\subsection{Organisation du dépôt}
+\begin{lstlisting}[language={}, caption={Arborescence commentée du dépôt}, numbers=none]
+src/        backend Python (13 modules, 589 instructions)
+  main.py       API FastAPI, webhook, gestion des erreurs
+  agent.py      boucle de l'agent, validation humaine, statistiques
+  analyzer.py   masquage, 9 regles, fusion avec le modele, abstention
+  log_signal.py extraction de l'etape en echec
+  classifier.py modele entraine : probabilites et mots decisifs
+  policy.py     regles de securite ; actions.py : execution ou simulation
+  cicd.py       MockClient et GitHubClient ; llm.py : explication (option)
+  audit.py, store.py   journal et incidents dans SQLite
+models/     modele entraine et ses mesures (metrics.json)
+data/       15 logs d'exemple, 19 cas d'evaluation, etiquettes
+scripts/    build_dataset.py, train_model.py, evaluate.py
+tests/      50 tests pytest
+frontend/   interface React + Vite (4 ecrans)
+docs/       cahier des charges, architecture, evaluation, rapport
+.github/workflows/ci.yml   lint, tests, evaluation, build de l'interface
+\end{lstlisting}
+
+\subsection{API}
+
+\begin{table}[H]\centering
+\caption{Points d'entrée de l'API}\label{tab:api}
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+\textbf{Méthode} & \textbf{Route} & \textbf{Rôle} \\
+\midrule
+POST & \texttt{/analyze} & Analyser un run (\texttt{run\_id}) ou un log collé (\texttt{log\_text}) ; renvoie l'incident \\
+GET & \texttt{/health} & Vérification de l'état du service, du mode (\texttt{mock}/\texttt{github}) et de \texttt{DRY\_RUN} \\
+GET & \texttt{/runs}, \texttt{/runs/details} & Runs disponibles, avec leur origine (réel, simulé, GitHub) \\
+GET & \texttt{/runs/\{id\}/logs} & Aperçu du log, secrets masqués \\
+GET & \texttt{/incidents} & Incidents, du plus récent au plus ancien \\
+GET & \texttt{/incidents/\{id\}} & Détail d'un incident (404 \texttt{incident\_not\_found} s'il n'existe pas) \\
+POST & \texttt{/incidents/\{id\}/approve} & Validation humaine : exécute (ou simule) l'action en attente \\
+POST & \texttt{/incidents/\{id\}/reject} & Validation humaine : refuse l'action \\
+GET & \texttt{/stats}, \texttt{/model} & Chiffres clés des incidents ; données et scores du modèle \\
+POST & \texttt{/webhook/github} & Analyse automatique d'un run en échec (signature HMAC vérifiée) \\
+GET & \texttt{/audit} & Journal d'audit (100 événements par défaut, 500 au maximum) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Toutes les erreurs suivent le même format \texttt{\{"error": \{"code", "message"\}\}} : 422 \texttt{validation\_error}, 404 \texttt{run\_not\_found} ou \texttt{incident\_not\_found}, 409 \texttt{invalid\_state} (approuver deux fois un incident), 502 \texttt{cicd\_unavailable}.
+
+\subsection{Extraits significatifs}
+
+\begin{lstlisting}[language=Python, caption={Une règle de l'analyseur (\texttt{src/analyzer.py})}, label={lst:api}]
+_r("deploy_failure", r"crashloopbackoff|readiness probe failed|health ?check failed|"
+   r"imagepullbackoff|deployment .{0,40}failed",
+   "déploiement", 0.88, "rollback",
+   "Le déploiement a échoué (healthcheck, image ou crash au démarrage).",
+   "Revenir à la dernière version saine (rollback), puis analyser les logs de démarrage."),
+\end{lstlisting}
+
+L'extrait~\ref{lst:api} montre qu'une règle regroupe tout ce qu'il faut pour décider et expliquer : la catégorie, le motif recherché (insensible à la casse), l'étape, la confiance de base, l'action recommandée, l'explication et le correctif. Les règles sont parcourues \textbf{dans l'ordre}, et la première qui correspond gagne : \texttt{auth\_error} est testée en premier pour qu'un problème de jeton ne soit jamais pris pour autre chose. Si plusieurs lignes du log correspondent, la confiance augmente de 0,04 (plafond 0,99) : c'est pourquoi \texttt{run-missing-dep}, qui contient deux lignes \texttt{No module named 'pandas'}, obtient 0,96 au lieu de 0,92.
+
+\begin{lstlisting}[language=Python, caption={Fusion des règles et du modèle (\texttt{src/analyzer.py}, extrait)}, label={lst:combine}]
+if guess is None or (rule and rule.category in RULES_ONLY):
+    result = rule or _abstain()               # categorie sensible : regle seule
+elif rule and rule.category == guess.category:
+    confidence = max(rule.confidence, round(guess.confidence, 2))
+    result = rule.model_copy(update={"method": "both", "confidence": confidence})
+elif guess.confidence >= (OVERRIDE_RULE_FROM if rule else ABSTAIN_BELOW):
+    result = _from_model(guess, text)         # 0,85 contre une regle, 0,50 sinon
+    if not result.evidence and guess.confidence < OVERRIDE_RULE_FROM:
+        result = _abstain()                   # pas de verdict incertain sans preuve
+else:
+    result = rule.model_copy() if rule else _abstain()
+\end{lstlisting}
+
+L'extrait~\ref{lst:combine} est la traduction directe de la figure~\ref{fig:decision}. Il renvoie toujours la méthode utilisée (\texttt{rules}, \texttt{model} ou \texttt{both}), affichée dans l'interface.
+
+\begin{lstlisting}[language=Python, caption={Cœur de la politique de sécurité (\texttt{src/policy.py})}, label={lst:policy}]
+if action == "none":
+    return Decision(risk="none", auto_allowed=False, requires_approval=False, ...)
+if action == "rollback":
+    return Decision(risk=risk, auto_allowed=False, requires_approval=True, ...)
+if confidence < settings.confidence_threshold:
+    return Decision(risk=risk, auto_allowed=False, requires_approval=True, ...)
+if action == "rerun_job" and retries >= settings.max_retries:
+    return Decision(risk=risk, auto_allowed=False, requires_approval=True, ...)
+if not settings.auto_actions:
+    return Decision(risk=risk, auto_allowed=False, requires_approval=True, ...)
+return Decision(risk=risk, auto_allowed=True, requires_approval=False, ...)
+\end{lstlisting}
+
+L'extrait~\ref{lst:policy} (raisons abrégées) traduit la politique en une suite de conditions lisibles, résumée en figure~\ref{fig:politique}. Le rollback est testé \emph{avant} la confiance : même à 0,99, il demande toujours un humain. L'autorisation automatique n'est accordée qu'en dernier, quand aucune condition de prudence ne s'applique.
+
+\insererfigure{politique.pdf}{0.6}{Arbre de décision de la politique de sécurité}{fig:politique}
+
+L'explication par LLM (\texttt{src/llm.py}) ne bloque jamais l'agent : sans clé, en cas de délai dépassé ou de réponse invalide, la fonction renvoie \texttt{None} et le diagnostic est conservé. L'appel utilise l'API Messages d'Anthropic \citep{anthropicapi} ; le modèle est réglable par \texttt{ANTHROPIC\_MODEL}.
+
+\subsection{Modèle}
+Le texte extrait est converti en nombres par TF-IDF, sur les mots et paires de mots (interprétables) et sur des fragments de 3 à 5 lettres (robustes aux variantes). Une régression logistique équilibrée, qui compense les classes rares, donne ensuite une probabilité par catégorie. L'entraînement utilise 2\,705 textes et 82\,014 variables ; il se relance en deux commandes (annexe).
+
+\subsection{Interface}
+L'interface a été repensée pour quelqu'un qui l'ouvre pour la première fois : une seule action évidente (donner un log), une réponse en langage simple, et les détails techniques repliés.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.49\linewidth]{figures/interface-analyser.png}\hfill
+\includegraphics[width=0.49\linewidth]{figures/interface-reel.png}
+\caption{Écran d'analyse (à gauche) ; diagnostic d'un vrai échec, soumis à validation (à droite)}\label{fig:interface}
+\end{figure}
+
+La réponse suit toujours le même ordre : la cause, ce qui se passe maintenant, comment corriger, la confiance, puis les lignes de preuve. L'écran \emph{Modèle} montre les performances et les faiblesses de l'agent, pour que l'utilisateur sache quand s'en méfier. Le journal reste consultable à tout moment.

@@ -1,0 +1,8 @@
+\section*{Résumé}
+\consigne{10 lignes au plus. Le problème, la solution construite, les technologies principales et le résultat chiffré le plus important. Le résumé doit pouvoir être lu seul. Rédigez-le en dernier.}
+
+Quand un pipeline d'intégration et de livraison continues (CI/CD) échoue, un ingénieur doit lire des logs longs et bruités pour retrouver la cause, puis corriger ou relancer. Nous avons construit \emph{Agent DevOps}, un agent qui lit les logs d'un run, classe l'échec parmi neuf catégories, propose un correctif appuyé sur des lignes de preuve, puis applique une politique de sécurité : relance ou pull request automatiques si le risque est maîtrisé, validation humaine obligatoire pour tout rollback, abstention en cas de doute. Le diagnostic combine des règles et un modèle (TF-IDF et régression logistique) entraîné sur \textbf{671 échecs réels} issus de 176 projets publics. Évalué sur des projets jamais vus, l'agent répond à \textbf{80\,\%} des échecs, contre 33\,\% avec les règles seules, et sa réponse est juste dans \textbf{86\,\%} des cas. Le système est écrit en Python (FastAPI, scikit-learn), avec une interface React, un stockage SQLite et une intégration GitHub Actions ; 50 tests automatisés passent, avec 90\,\% de couverture.
+
+\medskip
+\noindent\textbf{Mots-clés :} DevOps, CI/CD, agent IA, classification de logs, apprentissage supervisé, validation humaine
+\newpage

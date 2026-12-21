@@ -64,6 +64,37 @@ def test_secret_never_returned_in_evidence(client):
     assert "abcdefghijklmnopqrstuvwxyz123456" not in str(body)
 
 
+def test_auto_rerun_stops_after_max_retries(client):
+    statuses = [client.post("/analyze", json={"run_id": "run-flaky-network"}).json()["status"]
+                for _ in range(3)]
+    assert statuses == ["resolved_auto", "resolved_auto", "awaiting_approval"]  # MAX_RETRIES=2
+
+
+def test_failed_action_is_recorded_not_crashing(client, monkeypatch):
+    from src.cicd import CICDError, MockClient
+
+    def boom(*_a, **_k):
+        raise CICDError("not_implemented", "open_pr indisponible", 501)
+
+    monkeypatch.setenv("DRY_RUN", "false")
+    monkeypatch.setattr(MockClient, "open_pr", boom)
+    app_client = TestClient(create_app())
+    r = app_client.post("/analyze", json={"run_id": "run-missing-dep"})
+    assert r.status_code == 200
+    assert r.json()["status"] == "failed" and r.json()["action_result"]["code"] == "not_implemented"
+
+
+def test_run_logs_preview_is_redacted(client):
+    body = client.get("/runs/run-expired-token/logs").json()
+    assert body["lines"] and "abcdefghijklmnopqrstuvwxyz123456" not in str(body)
+    assert client.get("/runs/nope/logs").status_code == 404
+
+
+def test_health_exposes_policy_settings(client):
+    body = client.get("/health").json()
+    assert {"confidence_threshold", "max_retries", "llm_enabled"} <= body.keys()
+
+
 def test_incidents_survive_restart(client):
     inc = client.post("/analyze", json={"run_id": "run-missing-dep"}).json()
     fresh = TestClient(create_app())  # nouveau serveur, même base

@@ -1,0 +1,50 @@
+\section{Cahier des charges}\label{sec:cdc}
+\redacteur{El Khaldi Hajar}
+
+\consigne{Présentez le MVP tel que validé en semaine 1, puis ce qui a réellement été livré. Tout écart doit être expliqué : un écart justifié n'est pas pénalisé, un écart caché l'est (critère P1 de la grille).}
+
+\subsection{Fonctionnalités du MVP}
+Le cahier des charges de la semaine~1 (\texttt{docs/cahier-des-charges/}) fixait 16 exigences fonctionnelles classées par priorité (M : indispensable, S : souhaitable, C : optionnelle). Le tableau~\ref{tab:mvp} les regroupe en dix fonctionnalités, y ajoute trois éléments livrés ensuite, et donne leur état réel à la livraison, vérifié dans le code et par les tests.
+
+\begin{table}[H]\centering
+\caption{Fonctionnalités prévues et état à la livraison}\label{tab:mvp}
+\begin{tabularx}{\linewidth}{lXll}
+\toprule
+\textbf{N°} & \textbf{Fonctionnalité} & \textbf{Prévue en S1} & \textbf{État final} \\
+\midrule
+F1 & Récupérer les logs d'un run (identifiant ou texte collé) & oui (M) & livrée et testée \\
+F2 & Masquer les secrets avant stockage, affichage ou envoi au LLM & oui (M) & livrée et testée \\
+F3 & Classer l'échec (9 catégories), avec étape, confiance et preuves & oui (M) & livrée et testée \\
+F4 & Proposer un correctif et recommander une action & oui (M) & livrée et testée \\
+F5 & Politique de sécurité et validation humaine des actions sensibles & oui (M) & livrée et testée \\
+F6 & Abstention et escalade si aucun signal fiable & oui (M) & livrée et testée \\
+F7 & Journal d'audit SQLite de chaque décision et action & oui (M) & livrée et testée \\
+F8 & API REST et interface web (analyser, approuver, rejeter) & oui (M/S) & livrée et testée \\
+F9 & Explication en langage naturel par un LLM, mode dégradé & oui (S) & livrée, non évaluée \\
+F10 & Ouverture réelle d'une pull request sur GitHub & oui (C) & non livrée (simulée) \\
+\midrule
+A1 & Modèle entraîné sur de vrais logs, combiné aux règles & non & ajoutée et évaluée \\
+A2 & Incidents conservés après redémarrage, statistiques & non & ajoutée et testée \\
+A3 & Analyse automatique par webhook GitHub signé & oui (EF16) & livrée ; testée hors ligne \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les actions réelles (relance, rollback) sont implémentées pour GitHub Actions, mais le mode simulation \texttt{DRY\_RUN=true} reste activé par défaut : aucune action réelle n'est lancée tant que les règles ne sont pas validées sur de vrais dépôts.
+
+\subsection{Exigence liée à la taille de l'équipe}
+\consigne{Trinôme : composant supplémentaire (évaluation automatisée, monitoring ou second agent). Équipe de 4 : deux agents ou deux sous-systèmes intégrés. Binôme : écrire « sans objet ».}
+Nous sommes un trinôme. Le composant supplémentaire choisi est l'\textbf{évaluation automatisée} : le script \texttt{scripts/evaluate.py} rejoue les 19 cas de \texttt{data/eval\_cases.json}, calcule l'exactitude de catégorie et d'action, les compare aux seuils (85\,\%) et renvoie un code d'échec si un seuil n'est pas atteint. Il est exécuté à chaque push par la CI (section~\ref{sec:qualite}), si bien qu'une modification qui dégrade les résultats bloque la fusion. Un second niveau d'évaluation, sur 671 échecs réels, est produit à chaque entraînement du modèle.
+
+\subsection{Hors périmètre et écarts avec la semaine 1}
+Restent hors périmètre, comme prévu : la fusion automatique dans \texttt{main}, toute gestion ou modification de secrets, la prise en charge d'autres fournisseurs que GitHub Actions et la correction automatique de bugs fonctionnels (l'agent propose, l'humain corrige).
+
+Écarts constatés, avec leur justification :
+\begin{itemize}[nosep]
+\item \textbf{Modèle entraîné (ajout)} : le cahier des charges écartait cette option, faute de données. Deux jeux publics de vrais logs ont levé cet obstacle, et les règles seules ne reconnaissaient qu'un échec réel sur trois. Le modèle complète les règles, il ne les remplace pas (section~\ref{sec:archi}).
+\item \textbf{Interface refaite (ajout)} : la page unique est devenue une application à quatre écrans, écrite en langage simple pour une première utilisation.
+\item \textbf{Persistance des incidents (ajout)} : \texttt{store.py} est branché dans l'agent ; les incidents survivent au redémarrage.
+\item \textbf{Surveillance (EF16)} : réalisée par un webhook GitHub signé. Elle est testée avec des événements simulés, pas encore sur un vrai dépôt.
+\item \textbf{Pull request réelle (EF15, priorité C)} : non livrée. La méthode \texttt{open\_pr} du client GitHub renvoie une erreur 501. Générer un correctif fiable demande de modifier le dépôt cible ; en mode simulé, l'action est tracée comme simulée.
+\item \textbf{Conteneurisation (option)} : non réalisée faute de temps ; le lancement se fait avec un environnement virtuel Python (section~\ref{sec:qualite}).
+\end{itemize}

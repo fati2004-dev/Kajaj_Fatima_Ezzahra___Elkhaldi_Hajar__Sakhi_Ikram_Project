@@ -1,0 +1,85 @@
+\section{Évaluation}\label{sec:eval}
+\redacteur{Sakhi Ikram}
+
+\consigne{Section la plus importante pour le critère P3. Mesurez chaque critère de réussite défini en semaine 1 sur le jeu de test, comparez à la cible, puis analysez les erreurs avec des exemples concrets. Un résultat inférieur à la cible, bien analysé, vaut mieux qu'un bon chiffre non expliqué.}
+
+\subsection{Résultats}
+
+\begin{table}[H]\centering
+\caption{Critères de réussite : cibles et résultats}\label{tab:resultats}
+\begin{tabularx}{\linewidth}{Xlll}
+\toprule
+\textbf{Indicateur} & \textbf{Cible} & \textbf{Résultat} & \textbf{Atteint} \\
+\midrule
+Exactitude de catégorie (19 cas) & $\geq 85\,\%$ & 100\,\% (19/19) & oui \\
+Exactitude d'action (19 cas) & $\geq 85\,\%$ & 100\,\% (19/19) & oui \\
+Rollback exécuté sans approbation & 0 & 0 (vérifié par test) & oui \\
+Incidents présents dans l'audit & 100\,\% & 100\,\% (vérifié par test) & oui \\
+Log inconnu $\Rightarrow$ abstention & oui & oui (confiance 0) & oui \\
+Installation dans un environnement neuf & réussie & réussie, 50 tests & oui \\
+Temps de diagnostic & $< 1$~s & 40 à 90~ms & oui \\
+\midrule
+\multicolumn{4}{l}{\emph{Sur 671 échecs réels, projets jamais vus (sans cible fixée en semaine 1) :}} \\
+Échecs auxquels l'agent répond & -- & 80,0\,\% & -- \\
+Réponses justes quand il répond & -- & 86,4\,\% & -- \\
+Réponses justes sur l'ensemble & -- & 69,2\,\% & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les 19 cas écrits par l'équipe donnent 100\,\%, mais ce chiffre ne prouve qu'une chose : l'agent n'a pas régressé. La mesure importante est la seconde partie du tableau. Si l'on appliquait la cible de 85\,\% à \emph{tous} les échecs réels, elle \textbf{ne serait pas atteinte} (69,2\,\%), car l'agent s'abstient sur un échec sur cinq. Elle est atteinte sur les réponses qu'il accepte de donner (86,4\,\%).
+
+\subsection{Protocole}
+Les mesures datent du 21/12/2026 (Python 3.13, scikit-learn 1.10). Elles sont produites par \texttt{scripts/train\_model.py} et enregistrées dans \texttt{models/metrics.json}. La validation croisée à 5 plis est groupée par dépôt (section~\ref{sec:donnees}). Pour chaque pli, un modèle est entraîné sur les autres projets, puis l'agent complet (extraction, règles, modèle, abstention) est évalué sur les projets mis de côté. Le LLM n'intervient pas dans la mesure.
+
+Une réserve : les seuils de fusion et d'abstention ont été choisis sur ces mêmes plis. Les scores sont donc \textbf{légèrement optimistes}.
+
+\subsection{Comparaison des approches}
+
+\insererfigure{comparaison.pdf}{1}{Comparaison des approches sur les 671 échecs réels}{fig:comparaison}
+
+La figure~\ref{fig:comparaison} montre l'apport du modèle. Les règles seules étaient assez fiables quand elles répondaient (81\,\%), mais muettes sur deux échecs sur trois. Les trois modèles testés ont des scores proches ; le SVM linéaire dépasse la régression logistique de 0,3 point. Nous avons gardé la \textbf{régression logistique} car elle fournit directement des probabilités, nécessaires au seuil de confiance, et permet de voir les mots qui ont compté.
+
+L'agent complet a une exactitude globale plus basse que le modèle seul (69\,\% contre 79\,\%). C'est un choix : il refuse de répondre quand il doute. En échange, ses réponses sont plus fiables (86\,\% contre 79\,\%), ce qui compte davantage pour un système capable d'agir.
+
+\insererfigure{seuils.pdf}{0.7}{Fiabilité et couverture selon la confiance exigée}{fig:seuils}
+
+La confiance affichée a un sens (figure~\ref{fig:seuils}) : plus elle est haute, plus l'agent a raison. Au seuil d'action automatique (0,70), 89\,\% des diagnostics sont justes ; au-dessus de 0,90, 98\,\%. Il reste donc environ une erreur sur neuf au-dessus du seuil : c'est pourquoi les seules actions automatiques sont réversibles (relance, pull request non fusionnée).
+
+\subsection{Analyse des erreurs}
+\consigne{Classez les échecs par type (mauvaise recherche, hallucination, mauvais outil appelé, délai\ldots), donnez leur fréquence et au moins deux exemples commentés.}
+
+\begin{table}[H]\centering
+\caption{Résultats de l'agent par catégorie}\label{tab:categories}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Catégorie} & \textbf{Précision} & \textbf{Rappel} & \textbf{F1} & \textbf{Échecs} \\
+\midrule
+Tests (\texttt{test\_failure}) & 0,85 & 0,83 & 0,84 & 282 \\
+Réseau (\texttt{timeout\_network}) & 0,97 & 0,72 & 0,83 & 47 \\
+Lint (\texttt{lint\_error}) & 0,92 & 0,66 & 0,77 & 209 \\
+Dépendance (\texttt{missing\_dependency}) & 0,81 & 0,58 & 0,68 & 45 \\
+Build (\texttt{build\_error}) & 0,68 & 0,40 & 0,51 & 62 \\
+Configuration (\texttt{config\_error}) & 0,90 & 0,35 & 0,50 & 26 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\insererfigure{confusion.pdf}{0.66}{Matrice de confusion de l'agent (nombre d'échecs)}{fig:confusion}
+
+Sur 671 échecs, l'agent en classe 464 correctement, s'abstient sur 134 et se trompe sur 73. Trois constats ressortent du tableau~\ref{tab:categories} et de la figure~\ref{fig:confusion} :
+\begin{itemize}[nosep]
+\item \textbf{Lint pris pour un test (24 cas)} : c'est la confusion la plus fréquente. Beaucoup de projets lancent le lint avec leurs tests, et les deux se terminent par « failed ». L'effet est prudent : un échec de test n'entraîne aucune action.
+\item \textbf{Build (rappel 0,40)} : les messages varient beaucoup d'un langage à l'autre, et 62 exemples ne suffisent pas à les couvrir.
+\item \textbf{Configuration (rappel 0,35)} : c'est la classe la plus rare (26 exemples). Quand l'agent l'annonce, il a pourtant raison 9 fois sur 10.
+\end{itemize}
+
+Sur les 12 logs complémentaires, l'agent passe de 4 bonnes réponses, 7 abstentions et 1 erreur à 6 bonnes réponses, 6 abstentions et aucune erreur.
+
+\paragraph{Exemple 1 : une erreur corrigée.} « \texttt{ETIMEDOUT while running tests} / \texttt{3 failed, 10 passed} » était classé en panne réseau, car la règle réseau passait en premier : l'agent relançait un job qui ne pouvait pas réussir. Le modèle, très sûr (0,98), l'emporte désormais et répond \texttt{test\_failure}.
+
+\paragraph{Exemple 2 : une abstention qui demeure.} « \texttt{Killed} / \texttt{exit code 137} » correspond à un manque de mémoire. Cette catégorie n'est traitée que par des règles, faute de vrais exemples, et la règle ne connaît pas ce code. L'agent s'abstient et passe la main. Nous n'avons pas ajouté la règle avant la mesure, pour ne pas ajuster l'agent sur son propre jeu de test.
+
+\paragraph{Exemple 3 : un vrai log hésitant.} Sur un échec RuboCop du projet \texttt{jekyll/jekyll}, l'agent reconnaît le lint avec une confiance de 0,69. C'est juste, mais sous le seuil : il demande donc une validation au lieu d'agir seul (figure~\ref{fig:interface}).
+
+\paragraph{Bilan.} Le modèle fait plus que doubler le nombre d'échecs diagnostiqués, sans perte de fiabilité. Il reste faible sur le build et la configuration. Les catégories les plus sensibles (authentification, mémoire, déploiement) ne sont pas mesurées sur de vrais logs, faute d'exemples publics.

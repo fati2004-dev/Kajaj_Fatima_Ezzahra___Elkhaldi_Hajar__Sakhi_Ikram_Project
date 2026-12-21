@@ -1,0 +1,20 @@
+\section{Conclusion et perspectives}\label{sec:conclusion}
+\redacteur{Sakhi Ikram}
+
+\consigne{Une demi-page à une page. Bilan honnête par rapport à l'objectif, principales limites, deux ou trois pistes d'amélioration concrètes et classées par priorité. Pas de nouveau résultat ici.}
+
+\subsection{Bilan}
+Nous voulions un agent capable de diagnostiquer un échec CI/CD et de proposer une réparation sans jamais agir de façon non maîtrisée. Cet objectif est atteint sur l'essentiel. L'agent classe les échecs avec leurs preuves, propose un correctif et applique une politique explicite : rollback toujours validé par un humain, abstention en cas de doute, simulation par défaut, journal complet. Les critères mesurables de la semaine~1 sont atteints.
+
+Le passage à de vraies données a changé notre regard sur le projet. Les règles, parfaites sur nos 19 exemples, ne reconnaissaient qu'un tiers des échecs réels. Avec un modèle entraîné sur 671 échecs, l'agent répond à 80\,\% d'entre eux et a raison dans 86\,\% de ses réponses.
+
+\subsection{Limites}
+Le modèle reste faible sur le build et la configuration. Les catégories les plus sensibles ne sont pas mesurées sur de vrais logs. Les étiquettes, posées avec l'aide d'une IA, doivent être relues. L'API n'a pas d'authentification et l'ouverture réelle d'une pull request n'est pas implémentée.
+
+\subsection{Perspectives}
+Par ordre de priorité :
+\begin{enumerate}[nosep]
+\item \textbf{Consolider les données} : relire un échantillon des étiquettes, mesurer l'accord entre relecteurs, puis ajouter des exemples de build, de configuration, d'authentification et de déploiement.
+\item \textbf{Sécuriser l'usage réel} : ajouter une authentification sur les routes d'approbation, enregistrer le vrai nom de l'approbateur et tester le webhook sur un vrai dépôt.
+\item \textbf{Apprendre de l'usage et étendre} : réutiliser les décisions humaines pour améliorer le modèle, ouvrir de vraies pull requests avec un correctif testé, puis prendre en charge GitLab CI et Jenkins.
+\end{enumerate}

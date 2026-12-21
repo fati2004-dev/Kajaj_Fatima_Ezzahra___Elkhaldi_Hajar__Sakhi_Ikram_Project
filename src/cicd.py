@@ -1,5 +1,6 @@
 """Connecteurs CI/CD. MockClient (démo/tests, sans compte) et GitHubClient (GitHub Actions)."""
 import io
+import json
 import zipfile
 from pathlib import Path
 from typing import Protocol
@@ -19,6 +20,7 @@ class CICDError(Exception):
 
 class CICDClient(Protocol):
     def list_runs(self) -> list[str]: ...
+    def describe_runs(self) -> list[dict]: ...
     def get_logs(self, run_id: str) -> str: ...
     def rerun(self, run_id: str) -> dict: ...
     def rollback(self, run_id: str, environment: str) -> dict: ...
@@ -28,6 +30,12 @@ class CICDClient(Protocol):
 class MockClient:
     def list_runs(self) -> list[str]:
         return sorted(p.stem for p in LOG_DIR.glob("*.log"))
+
+    def describe_runs(self) -> list[dict]:
+        sources = json.loads((LOG_DIR / "SOURCES.json").read_text(encoding="utf-8"))["runs"]
+        return [{"id": r, "kind": "real" if r in sources else "simulated",
+                 "repository": sources.get(r, {}).get("repository"),
+                 "language": sources.get(r, {}).get("language")} for r in self.list_runs()]
 
     def get_logs(self, run_id: str) -> str:
         path = LOG_DIR / f"{Path(run_id).name}.log"  # Path().name bloque ../ (path traversal)
@@ -68,9 +76,13 @@ class GitHubClient:
             raise CICDError("cicd_unavailable", f"GitHub indisponible : {exc}") from exc
 
     def list_runs(self) -> list[str]:
+        return [r["id"] for r in self.describe_runs()]
+
+    def describe_runs(self) -> list[dict]:
         data = self._call("GET", f"/repos/{self.repo}/actions/runs",
                           params={"status": "failure", "per_page": 10}).json()
-        return [str(r["id"]) for r in data.get("workflow_runs", [])]
+        return [{"id": str(r["id"]), "kind": "github", "repository": self.repo, "language": r.get("name")}
+                for r in data.get("workflow_runs", [])]
 
     def get_logs(self, run_id: str) -> str:
         content = self._call("GET", f"/repos/{self.repo}/actions/runs/{run_id}/logs").content
